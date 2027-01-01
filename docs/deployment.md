@@ -14,6 +14,8 @@ Pick one mode and follow that section. **ProseGuard (local)** uses the bundled e
 | [Mesmer 4B](#deploy-mesmer-4b) | `scorer/` on port `8787` | Same Custom Scorer URL |
 | [Smaug-AI-Text-Detector-E4B](#deploy-smaug) | `scorer/` on port `8787` | Same Custom Scorer URL |
 
+A vendor ROC-AUC or a model-card accuracy number is not a measurement of this extension. Recorded scores for the labeled fixture set are in [fixtures/eval/measured.json](../fixtures/eval/measured.json). `node scripts/eval.js --write` records them again when a detector is installed. The harness does not download weights. A detector that is not installed is recorded as not run.
+
 The scorer listens on `127.0.0.1` port `8787` and speaks HTTP. `SCORER_HOST` and `SCORER_PORT` change that bind. There is no TLS inside the process. Put an HTTPS proxy in front of it before any client other than localhost can open the port, and leave `SCORER_HOST` unset unless that proxy is on another machine. One process loads one detector. Restart it with a different `SCORER_FORWARD` and `MODEL_PATH` to change models. The extension stores the chat settings and the scorer settings separately, so switching the popup does not erase the other URL. Switching to **ProseGuard (local)** leaves those URLs in place.
 
 ## Use ProseGuard (local)

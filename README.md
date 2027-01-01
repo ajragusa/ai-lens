@@ -116,6 +116,27 @@ or above 0.70. Of 7 longer passages, 2 had `ai` above 0.50 and none reached
 aiPct 91.2 at 89.4% confidence, verdict AI. These counts are this fixture
 set, not a reproduction of a vendor ROC-AUC.
 
+## Labeled evaluation
+
+A two-class fixture set is in
+[fixtures/eval/labeled.json](fixtures/eval/labeled.json). Human passages are
+the ProseGuard set above, reused from
+[fixtures/proseguard/labeled.json](fixtures/proseguard/labeled.json). AI
+passages are original machine-style fixture text. Recorded scores are in
+[fixtures/eval/measured.json](fixtures/eval/measured.json). `node scripts/eval.js --write`
+records them again. The harness does not download model weights. A detector
+that is not installed is recorded as not run. A failed score stays
+`unavailable`.
+
+On this recording, ProseGuard-ML was scored with the vendored WASM, genre
+General, and sensitivity Balanced. Six passages under 30 words stayed
+unmarked. Of 25 scored human passages, 11 had `ai` above 0.50 and 4 had `ai`
+at or above 0.70. Of 15 scored AI passages, 11 had `ai` above 0.50, 8 had
+`ai` at or above 0.70, and 4 had `ai` at or under 0.50.
+The chat prompt was not run. GGUF curvature was not run. Mesmer was not run. Smaug was not run.
+Those four paths had no local server or weights on this machine. These
+counts are this fixture set, not a vendor ROC-AUC.
+
 Engine by Ryan Kung / RIST, from [ElderRyan/proseguard](https://huggingface.co/ElderRyan/proseguard); see [NOTICE](NOTICE).
 
 ## Develop
@@ -130,7 +151,7 @@ black scorer
 python -m unittest discover -s scorer/tests
 ```
 
-`npm test` runs `node --test`. The suite covers the score record, passage extraction, the popup request, the page marks, the trace export, and the ProseGuard labeled-set check. Python in `scorer/` is formatted with Black. [AGENTS.md](AGENTS.md) has the commands.
+`npm test` runs `node --test`. The suite covers the score record, passage extraction, the popup request, the page marks, the trace export, the ProseGuard labeled-set check, and the labeled evaluation recording. Python in `scorer/` is formatted with Black. [AGENTS.md](AGENTS.md) has the commands.
 
 GitHub Actions on [ajragusa/ai-lense](https://github.com/ajragusa/ai-lense) runs the Node tests, `black --check`, and the Python tests on every pull request and every push to `main`. Pushing a `v*` tag publishes a zip of `manifest.json`, `src/`, `icons/`, `LICENSE`, `NOTICE`, and `proseguard-ML-LICENSE.txt` on that GitHub release. The workflow does not deploy the scorer and does not submit the extension to the Chrome Web Store. The unpacked extension needs Chrome 103 or later.
 

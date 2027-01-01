@@ -26,6 +26,6 @@ GitHub Actions runs those same checks on [ajragusa/ai-lense](https://github.com/
 
 ## Behavior the tests lock in
 
-A failed score stays `unavailable`. It does not become a human score of `0`. A passage under the minimum length stays `{"reason": "not enough to score"}` and has no `ai`. The bearer token is sent only as an `Authorization` header.
+A failed score stays `unavailable`. It does not become a human score of `0`. A passage under the minimum length stays `{"reason": "not enough to score"}` and has no `ai`. The bearer token is sent only as an `Authorization` header. `scripts/eval.js` records scores for the labeled fixture set. It does not download model weights. A detector that is not installed is recorded as not run. Vendor ROC-AUC figures are not a measurement of this extension.
 
 The extension and the scorer are separate programs. A change to one should not import the other.

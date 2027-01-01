@@ -1,0 +1,518 @@
+{
+  "measuredOn": "2027-01-01",
+  "note": "Recorded by scripts/eval.js on the labeled fixture set. Human passages are reused from fixtures/proseguard/labeled.json. A failed score stays unavailable. A detector that was not installed is not run. These counts are this fixture set, not a vendor ROC-AUC.",
+  "humanSet": "fixtures/proseguard/labeled.json",
+  "evalSet": "fixtures/eval/labeled.json",
+  "passages": 46,
+  "humanPassages": 28,
+  "aiPassages": 18,
+  "detectors": {
+    "proseguard": {
+      "status": "scored",
+      "scores": [
+        {
+          "id": "floor-tweet",
+          "label": "human",
+          "words": 13,
+          "kind": "reason",
+          "reason": "not enough to score",
+          "ai": null,
+          "confidence": null,
+          "verdict": null
+        },
+        {
+          "id": "floor-short",
+          "label": "human",
+          "words": 15,
+          "kind": "reason",
+          "reason": "not enough to score",
+          "ai": null,
+          "confidence": null,
+          "verdict": null
+        },
+        {
+          "id": "floor-29",
+          "label": "human",
+          "words": 27,
+          "kind": "reason",
+          "reason": "not enough to score",
+          "ai": null,
+          "confidence": null,
+          "verdict": null
+        },
+        {
+          "id": "human-kettle",
+          "label": "human",
+          "words": 34,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.044000000000000004,
+          "confidence": 0.7809999999999999,
+          "verdict": "Human"
+        },
+        {
+          "id": "human-news-short",
+          "label": "human",
+          "words": 33,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.626,
+          "confidence": 0.653,
+          "verdict": "Mixed"
+        },
+        {
+          "id": "human-academic-short",
+          "label": "human",
+          "words": 39,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.8140000000000001,
+          "confidence": 0.767,
+          "verdict": "AI"
+        },
+        {
+          "id": "human-email",
+          "label": "human",
+          "words": 42,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.654,
+          "confidence": 0.6829999999999999,
+          "verdict": "Mixed"
+        },
+        {
+          "id": "human-diary",
+          "label": "human",
+          "words": 44,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.664,
+          "confidence": 0.6970000000000001,
+          "verdict": "Mixed"
+        },
+        {
+          "id": "human-howto",
+          "label": "human",
+          "words": 47,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.18,
+          "confidence": 0.778,
+          "verdict": "Human"
+        },
+        {
+          "id": "human-chat",
+          "label": "human",
+          "words": 42,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.195,
+          "confidence": 0.723,
+          "verdict": "Human"
+        },
+        {
+          "id": "human-museum",
+          "label": "human",
+          "words": 50,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.192,
+          "confidence": 0.7909999999999999,
+          "verdict": "Human"
+        },
+        {
+          "id": "human-council",
+          "label": "human",
+          "words": 56,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.912,
+          "confidence": 0.894,
+          "verdict": "AI"
+        },
+        {
+          "id": "human-photos",
+          "label": "human",
+          "words": 58,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.184,
+          "confidence": 0.815,
+          "verdict": "Human"
+        },
+        {
+          "id": "human-market",
+          "label": "human",
+          "words": 60,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.546,
+          "confidence": 0.682,
+          "verdict": "Mixed"
+        },
+        {
+          "id": "human-radio",
+          "label": "human",
+          "words": 63,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.517,
+          "confidence": 0.7020000000000001,
+          "verdict": "Mixed"
+        },
+        {
+          "id": "human-dog",
+          "label": "human",
+          "words": 60,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.06,
+          "confidence": 0.873,
+          "verdict": "Human"
+        },
+        {
+          "id": "human-formulaic",
+          "label": "human",
+          "words": 58,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.997,
+          "confidence": 0.9990000000000001,
+          "verdict": "AI"
+        },
+        {
+          "id": "human-train",
+          "label": "human",
+          "words": 69,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.18100000000000002,
+          "confidence": 0.88,
+          "verdict": "Human"
+        },
+        {
+          "id": "human-council-plus",
+          "label": "human",
+          "words": 65,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.902,
+          "confidence": 0.935,
+          "verdict": "AI"
+        },
+        {
+          "id": "human-letter",
+          "label": "human",
+          "words": 70,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.03,
+          "confidence": 0.922,
+          "verdict": "Human"
+        },
+        {
+          "id": "human-meeting-notes",
+          "label": "human",
+          "words": 64,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.126,
+          "confidence": 0.882,
+          "verdict": "Human"
+        },
+        {
+          "id": "human-recipe",
+          "label": "human",
+          "words": 83,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.6890000000000001,
+          "confidence": 0.845,
+          "verdict": "Mixed"
+        },
+        {
+          "id": "human-academic-long",
+          "label": "human",
+          "words": 100,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.361,
+          "confidence": 0.841,
+          "verdict": "Mixed"
+        },
+        {
+          "id": "human-news-long",
+          "label": "human",
+          "words": 109,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.632,
+          "confidence": 0.838,
+          "verdict": "Mixed"
+        },
+        {
+          "id": "human-garden",
+          "label": "human",
+          "words": 119,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.179,
+          "confidence": 0.9209999999999999,
+          "verdict": "Human"
+        },
+        {
+          "id": "human-library",
+          "label": "human",
+          "words": 131,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.17,
+          "confidence": 0.925,
+          "verdict": "Human"
+        },
+        {
+          "id": "human-fishing",
+          "label": "human",
+          "words": 171,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.14300000000000002,
+          "confidence": 0.937,
+          "verdict": "Human"
+        },
+        {
+          "id": "human-hardware",
+          "label": "human",
+          "words": 240,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.359,
+          "confidence": 0.8420000000000001,
+          "verdict": "Mixed"
+        },
+        {
+          "id": "ai-floor-blurb",
+          "label": "ai",
+          "words": 16,
+          "kind": "reason",
+          "reason": "not enough to score",
+          "ai": null,
+          "confidence": null,
+          "verdict": null
+        },
+        {
+          "id": "ai-floor-steps",
+          "label": "ai",
+          "words": 21,
+          "kind": "reason",
+          "reason": "not enough to score",
+          "ai": null,
+          "confidence": null,
+          "verdict": null
+        },
+        {
+          "id": "ai-floor-close",
+          "label": "ai",
+          "words": 19,
+          "kind": "reason",
+          "reason": "not enough to score",
+          "ai": null,
+          "confidence": null,
+          "verdict": null
+        },
+        {
+          "id": "ai-email",
+          "label": "ai",
+          "words": 46,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.29,
+          "confidence": 0.743,
+          "verdict": "Human"
+        },
+        {
+          "id": "ai-howto",
+          "label": "ai",
+          "words": 52,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.632,
+          "confidence": 0.763,
+          "verdict": "Mixed"
+        },
+        {
+          "id": "ai-news",
+          "label": "ai",
+          "words": 53,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.9209999999999999,
+          "confidence": 0.929,
+          "verdict": "AI"
+        },
+        {
+          "id": "ai-academic",
+          "label": "ai",
+          "words": 55,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.276,
+          "confidence": 0.8420000000000001,
+          "verdict": "Human"
+        },
+        {
+          "id": "ai-marketing",
+          "label": "ai",
+          "words": 56,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.996,
+          "confidence": 0.927,
+          "verdict": "AI"
+        },
+        {
+          "id": "ai-essay",
+          "label": "ai",
+          "words": 59,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.997,
+          "confidence": 0.998,
+          "verdict": "AI"
+        },
+        {
+          "id": "ai-summary",
+          "label": "ai",
+          "words": 56,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.948,
+          "confidence": 0.972,
+          "verdict": "AI"
+        },
+        {
+          "id": "ai-blog",
+          "label": "ai",
+          "words": 76,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.932,
+          "confidence": 0.968,
+          "verdict": "AI"
+        },
+        {
+          "id": "ai-policy",
+          "label": "ai",
+          "words": 80,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.995,
+          "confidence": 0.998,
+          "verdict": "AI"
+        },
+        {
+          "id": "ai-explainer",
+          "label": "ai",
+          "words": 100,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.653,
+          "confidence": 0.848,
+          "verdict": "Mixed"
+        },
+        {
+          "id": "ai-travel",
+          "label": "ai",
+          "words": 96,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.77,
+          "confidence": 0.899,
+          "verdict": "AI"
+        },
+        {
+          "id": "ai-review",
+          "label": "ai",
+          "words": 110,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.932,
+          "confidence": 0.97,
+          "verdict": "AI"
+        },
+        {
+          "id": "ai-reply",
+          "label": "ai",
+          "words": 35,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.03,
+          "confidence": 0.8029999999999999,
+          "verdict": "Human"
+        },
+        {
+          "id": "ai-help",
+          "label": "ai",
+          "words": 32,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.625,
+          "confidence": 0.638,
+          "verdict": "Mixed"
+        },
+        {
+          "id": "ai-next-step",
+          "label": "ai",
+          "words": 30,
+          "kind": "score",
+          "reason": null,
+          "ai": 0.368,
+          "confidence": 0.6579999999999999,
+          "verdict": "Mixed"
+        }
+      ],
+      "summary": {
+        "passages": 46,
+        "scored": 40,
+        "unavailable": 0,
+        "notEnough": 6,
+        "scoredHuman": 25,
+        "scoredAi": 15,
+        "humanChip": 11,
+        "humanStrong": 4,
+        "aiChip": 11,
+        "aiStrong": 8,
+        "aiMiss": 4
+      },
+      "engine": "vendored ProseGuard-ML WASM in src/proseguard-wasm-loader.js",
+      "wasmSha256": "60f4bd7ec5abba758146eba58c6a30faf1cb1d4cc489edda26fb4b01addc0a83",
+      "genreCode": 0,
+      "sensitivityCode": 1,
+      "path": "ProseGuard (local) scoreText"
+    },
+    "chat": {
+      "status": "not run",
+      "reason": "no chat server is installed or listening; weights were not downloaded",
+      "scores": [],
+      "summary": null
+    },
+    "curvature": {
+      "status": "not run",
+      "reason": "no local GGUF is installed; weights were not downloaded",
+      "scores": [],
+      "summary": null
+    },
+    "mesmer": {
+      "status": "not run",
+      "reason": "Mesmer weights and mesmer_detector.py are not installed locally; weights were not downloaded",
+      "scores": [],
+      "summary": null
+    },
+    "smaug": {
+      "status": "not run",
+      "reason": "Smaug weights are not installed locally; weights were not downloaded",
+      "scores": [],
+      "summary": null
+    }
+  }
+}
