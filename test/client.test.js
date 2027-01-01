@@ -192,3 +192,131 @@ test("a body that never finishes is still aborted", async () => {
   assertUnavailable(result);
   assert.equal(result.reason, "timed out");
 });
+
+test("Custom Scorer splits a page at 24 passages and keeps the token in the header", async () => {
+  const texts = [];
+  for (let i = 0; i < 25; i++) texts.push("Passage " + i + " is long enough to score on its own.");
+  const calls = [];
+  const fetchImpl = async (_url, init) => {
+    assert.equal(init.headers.authorization, "Bearer secret-token");
+    assert.equal(init.body.includes("secret-token"), false);
+    const body = JSON.parse(init.body);
+    calls.push(body.texts);
+    return {
+      status: 200,
+      text: async () => JSON.stringify(body.texts.map(() => ({ ai: 0.4 }))),
+    };
+  };
+  const results = await scoreTexts(
+    "http://127.0.0.1:9/score",
+    "secret-token",
+    texts,
+    fetchImpl,
+    "",
+    "scorer"
+  );
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].length, 24);
+  assert.equal(calls[1].length, 1);
+  assert.deepEqual(calls[0], texts.slice(0, 24));
+  assert.deepEqual(calls[1], texts.slice(24));
+  assert.equal(results.length, 25);
+  results.forEach((row) => {
+    assert.equal(row.kind, "score");
+    assert.equal(row.ai, 0.4);
+  });
+});
+
+test("Custom Scorer splits a page at about 12,000 characters", async () => {
+  const first = "a".repeat(7000);
+  const second = "b".repeat(7000);
+  const calls = [];
+  const fetchImpl = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    calls.push(body.texts);
+    return {
+      status: 200,
+      text: async () => JSON.stringify(body.texts.map(() => ({ ai: 0.3 }))),
+    };
+  };
+  const results = await scoreTexts(
+    "http://127.0.0.1:9/score",
+    "secret-token",
+    [first, second],
+    fetchImpl,
+    "",
+    "scorer"
+  );
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[0], [first]);
+  assert.deepEqual(calls[1], [second]);
+  assert.equal(results.length, 2);
+  assert.equal(results[0].ai, 0.3);
+  assert.equal(results[1].ai, 0.3);
+});
+
+test("a failed Custom Scorer chunk stays unavailable and is not scored as human", async () => {
+  const texts = [];
+  for (let i = 0; i < 25; i++) texts.push("Passage " + i + " is long enough to score on its own.");
+  const fetchImpl = async (_url, init) => {
+    assert.equal(init.headers.authorization, "Bearer secret-token");
+    assert.equal(init.body.includes("secret-token"), false);
+    const body = JSON.parse(init.body);
+    if (Array.isArray(body.texts) && body.texts.length === 24) {
+      return {
+        status: 200,
+        text: async () => JSON.stringify(body.texts.map(() => ({ ai: 0.4 }))),
+      };
+    }
+    return { status: 500, text: async () => JSON.stringify({ reason: "error" }) };
+  };
+  const results = await scoreTexts(
+    "http://127.0.0.1:9/score",
+    "secret-token",
+    texts,
+    fetchImpl,
+    "",
+    "scorer"
+  );
+  assert.equal(results.length, 25);
+  for (let i = 0; i < 24; i++) {
+    assert.equal(results[i].kind, "score");
+    assert.equal(results[i].ai, 0.4);
+  }
+  assertUnavailable(results[24]);
+});
+
+test("a timed-out Custom Scorer chunk stays unavailable after an earlier chunk scored", async () => {
+  const texts = [];
+  for (let i = 0; i < 25; i++) texts.push("Passage " + i + " is long enough to score on its own.");
+  let calls = 0;
+  const fetchImpl = async (_url, init) => {
+    calls += 1;
+    const body = JSON.parse(init.body);
+    if (Array.isArray(body.texts) && body.texts.length === 24) {
+      return {
+        status: 200,
+        text: async () => JSON.stringify(body.texts.map(() => ({ ai: 0.4 }))),
+      };
+    }
+    return hangUntilAbort(_url, init);
+  };
+  const results = await scoreTexts(
+    "http://127.0.0.1:9/score",
+    "secret-token",
+    texts,
+    fetchImpl,
+    "",
+    "scorer",
+    null,
+    null,
+    40
+  );
+  assert.equal(calls, 2);
+  for (let i = 0; i < 24; i++) {
+    assert.equal(results[i].kind, "score");
+    assert.equal(results[i].ai, 0.4);
+  }
+  assertUnavailable(results[24]);
+  assert.equal(results[24].reason, "timed out");
+});

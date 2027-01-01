@@ -73,7 +73,7 @@ A direct `{"ai": 0.91}` body still counts, and so do `score` and `probability`. 
 
 **Custom Scorer** is for a program you run. The score comes from token probabilities or a classifier, which a chat call does not return. Set that program's URL. There is no model field.
 
-One passage sends `{ "text": "<passage>" }`. A page sends `{ "texts": ["<passage>", ...] }` and reads a JSON array of the same replies, in the same order. If that array is missing, the page falls back to one passage per request. The program returns `ai`, `score`, `probability`, or a chat completion whose content is that JSON. `src/score.js` already accepts those replies.
+One passage sends `{ "text": "<passage>" }`. A page sends `{ "texts": ["<passage>", ...] }` and reads a JSON array of the same replies, in the same order. A page longer than 24 passages or about 12,000 characters is split into a few of those requests. If that array is missing, those passages fall back to one passage per request. A timed-out or failed reply stays `unavailable`. The program returns `ai`, `score`, `probability`, or a chat completion whose content is that JSON. `src/score.js` already accepts those replies.
 
 Each mode keeps its own URL, model, and token. Switching modes does not clear the other mode. An endpoint saved by an older build loads into **Your LLM**.
 

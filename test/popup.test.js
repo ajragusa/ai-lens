@@ -842,19 +842,20 @@ test("a tab stops sending after its passage budget is spent", async () => {
   assert.equal(first[47].kind, "score");
   assert.equal(first[47].ai, 0.2);
   assert.equal(first[48].reason, "rate limit");
-  assert.equal(bodies.length, 1);
-  assert.equal(bodies[0].texts.length, 48);
+  assert.equal(bodies.length, 2);
+  assert.equal(bodies[0].texts.length, 24);
+  assert.equal(bodies[1].texts.length, 24);
   assert.equal(JSON.stringify(bodies).includes("Passage 48"), false);
   const second = await new Promise((resolve) => {
     listener({ type: "score-passages", texts: ["one more passage that should wait"] }, { tab: { id: 4 } }, resolve);
   });
   assert.equal(second[0].reason, "rate limit");
-  assert.equal(bodies.length, 1);
+  assert.equal(bodies.length, 2);
   const other = await new Promise((resolve) => {
     listener({ type: "score-passages", texts: ["a different tab still has room"] }, { tab: { id: 9 } }, resolve);
   });
   assert.equal(other[0].kind, "score");
-  assert.equal(bodies.length, 2);
+  assert.equal(bodies.length, 3);
 });
 
 test("a capped page keeps its score and names the rate limit", async () => {
@@ -1340,6 +1341,19 @@ test("Your LLM scores a page in one completion and falls back when the list is m
     assert.equal(bodies[0].includes("secret-token"), false);
     assert.equal(custom.results[0].ai, 0.2);
     assert.equal(custom.results[1].ai, 0.9);
+
+    bodies.length = 0;
+    const scorerMany = [];
+    for (let i = 0; i < 25; i++) scorerMany.push("Scorer block " + i + " is long enough to score on its own.");
+    shape = "array";
+    const scorerWide = await handleScoreTexts(scorerMany, memoryChrome(stored), fetch);
+    assert.equal(bodies.length, 2);
+    assert.equal(JSON.parse(bodies[0]).texts.length, 24);
+    assert.equal(JSON.parse(bodies[1]).texts.length, 1);
+    assert.equal(bodies[0].includes("secret-token"), false);
+    assert.equal(scorerWide.results.length, 25);
+    assert.equal(scorerWide.results[0].ai, 0.2);
+    assert.equal(scorerWide.results[24].kind, "score");
 
     bodies.length = 0;
     shape = "object";
