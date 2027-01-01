@@ -16,7 +16,7 @@ python -m unittest discover -s scorer/tests
 
 `npm test` runs `node --test`. The Python suite stubs the forward pass. It does not download a model. Format Python with Black 25.1.0 (`black scorer`) before opening a pull request. The settings are in `pyproject.toml`.
 
-GitHub Actions runs those same checks on [ajragusa/ai-lense](https://github.com/ajragusa/ai-lense). A tag named `v*` publishes a zip of the unpacked extension. See [AGENTS.md](AGENTS.md).
+GitHub Actions runs those same checks on [ajragusa/ai-lens](https://github.com/ajragusa/ai-lens). A tag named `v*` publishes a zip of the unpacked extension. See [AGENTS.md](AGENTS.md).
 
 ## What to leave out
 

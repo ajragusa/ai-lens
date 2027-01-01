@@ -153,7 +153,7 @@ python -m unittest discover -s scorer/tests
 
 `npm test` runs `node --test`. The suite covers the score record, passage extraction, the popup request, the page marks, the trace export, the ProseGuard labeled-set check, and the labeled evaluation recording. Python in `scorer/` is formatted with Black. [AGENTS.md](AGENTS.md) has the commands.
 
-GitHub Actions on [ajragusa/ai-lense](https://github.com/ajragusa/ai-lense) runs the Node tests, `black --check`, and the Python tests on every pull request and every push to `main`. Pushing a `v*` tag publishes a zip of `manifest.json`, `src/`, `icons/`, `LICENSE`, `NOTICE`, and `proseguard-ML-LICENSE.txt` on that GitHub release. The workflow does not deploy the scorer and does not submit the extension to the Chrome Web Store. The unpacked extension needs Chrome 103 or later.
+GitHub Actions on [ajragusa/ai-lens](https://github.com/ajragusa/ai-lens) runs the Node tests, `black --check`, and the Python tests on every pull request and every push to `main`. Pushing a `v*` tag publishes a zip of `manifest.json`, `src/`, `icons/`, `LICENSE`, `NOTICE`, and `proseguard-ML-LICENSE.txt` on that GitHub release. The workflow does not deploy the scorer and does not submit the extension to the Chrome Web Store. The unpacked extension needs Chrome 103 or later.
 
 `node src/score.js` prints the fixture interpretations. `node src/extract.js fixtures/pages/article.html` prints the passage count and the first passage.
 

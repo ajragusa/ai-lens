@@ -39,7 +39,7 @@ The Python suite stubs the forward pass and does not download a model. Tests tha
 Workflows live in `.github/workflows/` and run on GitHub.com, in [ajragusa/ai-lens](https://github.com/ajragusa/ai-lens).
 
 - `ci.yml` runs on pushes to `main` and on pull requests. One job runs `npm test`. The other runs `black --check scorer` and the Python unit tests.
-- `release.yml` runs on a `v*` tag. It zips `manifest.json`, `src/`, `LICENSE`, `NOTICE`, and `proseguard-ML-LICENSE.txt` and publishes that zip on the GitHub release. It does not submit the extension to the Chrome Web Store and it does not deploy the scorer.
+- `release.yml` runs on a `v*` tag. It zips `manifest.json`, `src/`, `icons/`, `LICENSE`, `NOTICE`, and `proseguard-ML-LICENSE.txt` and publishes that zip on the GitHub release. It does not submit the extension to the Chrome Web Store and it does not deploy the scorer.
 
 This workspace's git remote is Origin. Pushing here does not by itself update GitHub.com.
 
