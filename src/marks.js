@@ -139,6 +139,55 @@
     return rows;
   }
 
+  function groupText(group) {
+    return (group || []).map((passage) => (passage && passage.text) || "").join("\n\n");
+  }
+
+  function tooShort(result) {
+    return Boolean(result && result.reason === "not enough to score");
+  }
+
+  function pieceResult(results, index) {
+    return results && index < results.length && results[index] ? results[index] : { kind: "unavailable" };
+  }
+
+  function groupsForBlockScore(groups, pieceResults) {
+    const needed = [];
+    let offset = 0;
+    (groups || []).forEach((group, index) => {
+      const members = group || [];
+      let short = false;
+      if (members.length > 1) {
+        for (let member = 0; member < members.length; member += 1) {
+          if (tooShort(pieceResult(pieceResults, offset + member))) short = true;
+        }
+      }
+      if (short) needed.push({ index: index, group: members, text: groupText(members) });
+      offset += members.length;
+    });
+    return needed;
+  }
+
+  function mergeGroupScores(groups, pieceResults, blockRequests, blockResults) {
+    const blocks = new Map();
+    (blockRequests || []).forEach((request, index) => {
+      blocks.set(request.index, pieceResult(blockResults, index));
+    });
+    const rows = [];
+    let offset = 0;
+    (groups || []).forEach((group, index) => {
+      const members = group || [];
+      const block = blocks.has(index) ? blocks.get(index) : null;
+      members.forEach((_passage, member) => {
+        const piece = pieceResult(pieceResults, offset + member);
+        if (tooShort(piece) && block) rows.push(block);
+        else rows.push(piece);
+      });
+      offset += members.length;
+    });
+    return rows;
+  }
+
   function pageShare(passages, results) {
     let totalChars = 0;
     let scoredChars = 0;
@@ -505,6 +554,8 @@
     pageShare: pageShare,
     scoreGroups: scoreGroups,
     expandScores: expandScores,
+    groupsForBlockScore: groupsForBlockScore,
+    mergeGroupScores: mergeGroupScores,
     badgeView: badgeView,
     freshPassages: freshPassages,
     paintLikely: paintLikely,
