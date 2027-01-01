@@ -381,6 +381,47 @@ function chooseMode(document, window, mode) {
   radio.dispatchEvent(new window.Event("change", { bubbles: true }));
 }
 
+test("the remote-send note sits next to the URL field, outside Advanced", () => {
+  const document = popupDom().window.document;
+  const note = document.getElementById("remote-note");
+  const endpoint = document.getElementById("endpoint");
+  assert.ok(note);
+  assert.equal(note.tagName, "P");
+  assert.equal(note.textContent, "This mode sends the text of the page to the server at this URL.");
+  assert.equal(endpoint.nextElementSibling, note);
+  assert.equal(endpoint.getAttribute("aria-describedby"), "remote-note");
+  assert.equal(document.getElementById("panel").contains(note), true);
+  assert.equal(document.getElementById("advanced-panel").contains(note), false);
+  assert.equal(note.hidden, true);
+});
+
+test("the remote-send note shows only in Your LLM and Custom Scorer", () => {
+  const dom = popupDom();
+  const document = dom.window.document;
+  bindPopup(document, memoryChrome({}));
+  const note = document.getElementById("remote-note");
+  assert.equal(note.hidden, true);
+  for (const [mode, hidden] of [["llm", false], ["proseguard", true], ["scorer", false], ["llm", false], ["proseguard", true]]) {
+    chooseMode(document, dom.window, mode);
+    assert.equal(note.hidden, hidden, mode);
+    assert.equal(note.closest("[hidden]") !== null, hidden, mode);
+  }
+  assert.equal(document.getElementById("advanced-panel").open, false);
+});
+
+test("the remote-send note follows the saved mode when the popup opens", () => {
+  for (const [stored, hidden] of [
+    [{ mode: "llm" }, false],
+    [{ mode: "scorer", scorerEndpoint: "https://scorer.example/score" }, false],
+    [{ endpoint: "https://llm.example/v1/chat/completions" }, false],
+    [{ mode: "proseguard", llmEndpoint: "https://llm.example/v1/chat/completions" }, true],
+  ]) {
+    const document = popupDom().window.document;
+    bindPopup(document, memoryChrome(stored));
+    assert.equal(document.getElementById("remote-note").hidden, hidden, JSON.stringify(stored));
+  }
+});
+
 test("switching modes keeps both URLs", () => {
   const stored = {};
   const dom = popupDom();

@@ -35,7 +35,7 @@ The extension does not call a vendor API on its own. You choose the mode. Fresh 
 - **Automatic** asks for optional host access to pages you open. After that grant, it reads a visible page as you view it, including passages that appear later. A hidden tab waits until you open it. If the host-access prompt is denied, scoring stays Manual.
 - Your LLM and Custom Scorer send that page text to the URL you save. The optional bearer token goes only as an `Authorization` header to that URL. A remote URL must be `https://`. `http://` is allowed only for `localhost` or `127.0.0.1`.
 - ProseGuard (local) is the default and keeps passage text in the browser.
-- The optional Trace collector under Advanced is off until you save a collector URL. When it is set, a scan sends timing spans and the score host. Passage text and the token stay out of that export. A remote collector URL follows the same `https://` rule.
+- The optional Trace collector under Advanced is off until you save a collector URL. When it is set, a scan sends timing spans, plus the score host and path in Your LLM and Custom Scorer. Passage text and the token stay out of that export. A remote collector URL follows the same `https://` rule.
 
 A failed score stays unmarked. It is not shown as a human score of 0. Passages under 30 words stay unmarked.
 
@@ -80,7 +80,7 @@ These notes match [docs/privacy.md](privacy.md). They are for the dashboard Priv
 - Authentication information: yes. Optional bearer token and optional collector headers.
 - User data is used only to score the open page and to show those scores.
 - Your LLM and Custom Scorer transfer passage text to the URL the user saved. A remote URL must be `https://`. `http://` is allowed only for `localhost` or `127.0.0.1`.
-- The optional collector, when set, transfers timing spans and the score host to the URL the user saved, under the same URL rule.
+- The optional collector, when set, transfers timing spans to the URL the user saved, under the same URL rule. In Your LLM and Custom Scorer the spans include the score host and path.
 - The developer does not receive this data.
 - Limited Use: certify the Limited Use statement in [docs/privacy.md](privacy.md).
 
@@ -138,4 +138,4 @@ If the scorer is not running, the score stays unavailable. A remote `http://` UR
 
 - **Automatic** asks Chrome for optional host access to `http://*/*` and `https://*/*`. After that grant, a visible page is scored without pressing **Score this page**. If the prompt is denied, scoring stays Manual. Your LLM and Custom Scorer do Automatic scoring only after a reachable URL is saved.
 - **Off** clears the marks and sends nothing.
-- An empty Trace collector exports nothing. A saved collector URL receives timing spans and the score host. A remote collector URL must be `https://`. `http://` is allowed only for `localhost` or `127.0.0.1`.
+- An empty Trace collector exports nothing. A saved collector URL receives timing spans, plus the score host and path in Your LLM and Custom Scorer. A remote collector URL must be `https://`. `http://` is allowed only for `localhost` or `127.0.0.1`.

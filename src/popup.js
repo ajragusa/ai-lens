@@ -379,6 +379,7 @@
     const modelInput = document.getElementById("model");
     const resultNode = document.getElementById("result");
     const modelRow = document.getElementById("model-row");
+    const remoteNote = document.getElementById("remote-note");
     const endpointFields = document.getElementById("endpoint-fields");
     const pgFields = document.getElementById("pg-fields");
     const genreSelect = document.getElementById("pg-genre");
@@ -412,6 +413,7 @@
         if (modelInput) modelInput.value = active.model;
       }
       if (modelRow) modelRow.hidden = settings.mode !== LLM;
+      if (remoteNote) remoteNote.hidden = settings.mode !== LLM && settings.mode !== SCORER;
       if (endpointFields) endpointFields.hidden = settings.mode === PG;
       if (pgFields) pgFields.hidden = settings.mode !== PG;
       if (genreSelect) genreSelect.value = String(clampGenre(settings.genreCode));

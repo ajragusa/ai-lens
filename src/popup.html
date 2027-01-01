@@ -170,6 +170,7 @@
       text-transform: uppercase;
       color: #7a7268;
     }
+    #remote-note { margin: 6px 2px 0; color: var(--muted); font-size: 12px; }
     #scan-help { margin: 8px 2px 0; color: var(--muted); font-size: 12px; }
     #off-note {
       margin: 10px 0 0;
@@ -274,7 +275,8 @@
     </fieldset>
     <div id="endpoint-fields" hidden>
       <label class="field" for="endpoint">URL</label>
-      <input id="endpoint" type="url" placeholder="http://127.0.0.1:8080/v1/chat/completions" autocomplete="off">
+      <input id="endpoint" type="url" placeholder="http://127.0.0.1:8080/v1/chat/completions" autocomplete="off" aria-describedby="remote-note">
+      <p id="remote-note" hidden>This mode sends the text of the page to the server at this URL.</p>
       <div id="model-row">
         <label class="field" for="model">Model</label>
         <input id="model" type="text" placeholder="Only if the server requires a name" autocomplete="off">
