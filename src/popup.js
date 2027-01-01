@@ -298,7 +298,7 @@
   const LLM_HELP =
     'This mode reads the page and sends passage text to the saved URL. A remote URL must be https://. http:// is allowed only for localhost or 127.0.0.1. A page goes out as one chat prompt. The reply is {"scores":[...]}, one number per passage. Use this with llama.cpp, Ollama, or any OpenAI-compatible chat-completions URL.';
   const PG_HELP =
-    "Default mode. Reads the page and scores it locally with the bundled ProseGuard-ML WASM engine. No server and no endpoint: passage text never leaves this browser. The optional Advanced trace collector receives timing spans and the score host, no passage text. Short passages are more prone to false positives. Pick a genre preset and sensitivity.";
+    "Default mode. Reads the page and scores it locally with the bundled ProseGuard-ML WASM engine. No server and no endpoint: passage text never leaves this browser. The optional Advanced trace collector receives timing spans, with no passage text and no score host. Short passages are more prone to false positives. Pick a genre preset and sensitivity.";
   const SCORER_HELP =
     "This mode reads the page and sends passage text to the saved URL. A remote URL must be https://. http:// is allowed only for localhost or 127.0.0.1. A page goes out as one list of passages. The reply is an array, one result per passage, and the passages are scored together.";
   const PASSAGE_LIMIT = (function () {
@@ -379,6 +379,7 @@
     const modelInput = document.getElementById("model");
     const resultNode = document.getElementById("result");
     const modelRow = document.getElementById("model-row");
+    const remoteNote = document.getElementById("remote-note");
     const endpointFields = document.getElementById("endpoint-fields");
     const pgFields = document.getElementById("pg-fields");
     const genreSelect = document.getElementById("pg-genre");
@@ -412,6 +413,7 @@
         if (modelInput) modelInput.value = active.model;
       }
       if (modelRow) modelRow.hidden = settings.mode !== LLM;
+      if (remoteNote) remoteNote.hidden = settings.mode !== LLM && settings.mode !== SCORER;
       if (endpointFields) endpointFields.hidden = settings.mode === PG;
       if (pgFields) pgFields.hidden = settings.mode !== PG;
       if (genreSelect) genreSelect.value = String(clampGenre(settings.genreCode));

@@ -44,7 +44,8 @@ test("proseguard mode needs no endpoint and clamps its presets", () => {
   assert.equal(autoEnabled({ mode: "proseguard", scanMode: "automatic" }), true);
   assert.equal(autoEnabled({ mode: "proseguard", scanMode: "manual" }), false);
   assert.match(PG_HELP, /locally/);
-  assert.match(PG_HELP, /timing spans and the score host, no passage text/);
+  assert.match(PG_HELP, /timing spans, with no passage text and no score host/);
+  assert.doesNotMatch(PG_HELP, /and the score host/);
   assert.match(PG_HELP, /Short passages are more prone to false positives/);
   // Existing modes keep their endpoint requirement.
   assert.equal(autoEnabled({ mode: "llm", llmEndpoint: "", scanMode: "automatic" }), false);

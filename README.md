@@ -25,7 +25,7 @@ Permissions in `manifest.json` are `storage`, `activeTab`, and `scripting`. **Ma
 
 AI Lens reads the visible text of the page you score. In **Your LLM** and **Custom Scorer**, that passage text is sent to the URL you save. **ProseGuard (local)** keeps passage text in the browser. The token goes out only as an `Authorization: Bearer` header, and only for a mode that uses one. The page does not receive the token. The score request is sent by the extension service worker, so it does not appear in the page's network panel. On `chrome://extensions`, open the AI Lens service worker and use that network panel.
 
-**Trace collector** sits under **Advanced**. Leave it empty and the extension exports nothing. When it is set, a scan exports timing spans and the score host, with no passage text. Details are in [SECURITY.md](SECURITY.md).
+**Trace collector** sits under **Advanced**. Leave it empty and the extension exports nothing. When it is set, a scan exports timing spans with no passage text. In Your LLM and Custom Scorer those spans include the score host and path. Details are in [SECURITY.md](SECURITY.md).
 
 The privacy policy is [docs/privacy.md](docs/privacy.md). A Chrome Web Store listing should set the Privacy policy field to a public URL of that page. After the file is on `main`, that URL is `https://github.com/ajragusa/ai-lens/blob/main/docs/privacy.md`.
 

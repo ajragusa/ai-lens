@@ -260,7 +260,9 @@ test("Help discloses page reads, remote sends, Automatic scans, and the collecto
   assert.match(about, /Your LLM and Custom Scorer send the passage text/);
   assert.match(about, /Automatic asks Chrome for access to the pages you open/);
   assert.match(about, /optional trace collector/);
-  assert.match(about, /score host/);
+  assert.match(about, /in Your LLM and Custom Scorer those spans include the score host/);
+  assert.match(about, /still receives timing spans in this mode, with no score host/);
+  assert.doesNotMatch(about, /timing spans and the score host/);
   assert.match(about, /https:\/\//);
   assert.match(about, /localhost or 127\.0\.0\.1/);
   assert.match(about, /ProseGuard \(local\) is the default/);
@@ -282,4 +284,29 @@ test("a refused collector URL is not exported", async () => {
   listener({ type: "trace-export", spans: [{ traceId: "a".repeat(32), spanId: "b".repeat(16), name: "page.score" }] }, {}, () => {});
   await flushTraces();
   assert.equal(posts.length, 0);
+});
+
+test("collector spans carry the score host and path only in server modes", async () => {
+  async function exported(mode) {
+    const bodies = [];
+    const chromeApi = memoryChrome({
+      mode,
+      llmEndpoint: "https://llm.example/v1/chat/completions",
+      scorerEndpoint: "https://scorer.example/score",
+      otelEndpoint: "https://collector.example",
+    });
+    await handleScoreTexts([PASSAGE, PASSAGE], chromeApi, async (url, init) => {
+      if (url.startsWith("https://collector.example")) bodies.push(init.body);
+      return { status: 200, text: async () => "{}" };
+    });
+    await flushTraces();
+    const spans = JSON.parse(bodies[0]).resourceSpans[0].scopeSpans[0].spans;
+    return new Set(spans.flatMap((span) => span.attributes.map((attr) => attr.key)));
+  }
+  const local = await exported("proseguard");
+  assert.deepEqual([...local].sort(), ["genre", "mode", "passage_count", "result", "sensitivity"]);
+  for (const mode of ["llm", "scorer"]) {
+    const remote = await exported(mode);
+    assert.deepEqual([...remote].sort(), ["bulk", "http.route", "http.status_code", "mode", "passage_count", "result", "server.address"]);
+  }
 });
