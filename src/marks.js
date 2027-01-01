@@ -94,6 +94,10 @@
   const GROUP_MIN_WORDS = 160;
   const GROUP_MAX_WORDS = 280;
   const MIN_PAGE_COVERAGE = 0.5;
+  // Labeled ProseGuard human passages of 30–70 words are the error-prone
+  // band. A piece keeps its own score only when it is longer than that.
+  const SHORT_SCORE_WORDS = 70;
+  const ALONE_MIN_WORDS = 30;
 
   function wordCount(text) {
     const found = String(text || "").match(/\S+/g);
@@ -151,18 +155,32 @@
     return results && index < results.length && results[index] ? results[index] : { kind: "unavailable" };
   }
 
+  function keepsOwnScore(passage) {
+    return wordCount(passage && passage.text) > SHORT_SCORE_WORDS;
+  }
+
+  function canScoreAlone(passage) {
+    return wordCount(passage && passage.text) >= ALONE_MIN_WORDS;
+  }
+
+  function heldOwn(passage, piece) {
+    if (piece && (piece.kind === "unavailable" || piece.reason === "rate limit")) return true;
+    return Boolean(piece && piece.kind === "score" && keepsOwnScore(passage));
+  }
+
   function groupsForBlockScore(groups, pieceResults) {
     const needed = [];
     let offset = 0;
     (groups || []).forEach((group, index) => {
       const members = group || [];
-      let short = false;
-      if (members.length > 1) {
-        for (let member = 0; member < members.length; member += 1) {
-          if (tooShort(pieceResult(pieceResults, offset + member))) short = true;
-        }
+      let need = false;
+      for (let member = 0; member < members.length; member += 1) {
+        if (!heldOwn(members[member], pieceResult(pieceResults, offset + member))) need = true;
       }
-      if (short) needed.push({ index: index, group: members, text: groupText(members) });
+      const text = groupText(members);
+      if (need && wordCount(text) > SHORT_SCORE_WORDS) {
+        needed.push({ index: index, group: members, text: text });
+      }
       offset += members.length;
     });
     return needed;
@@ -178,10 +196,11 @@
     (groups || []).forEach((group, index) => {
       const members = group || [];
       const block = blocks.has(index) ? blocks.get(index) : null;
-      members.forEach((_passage, member) => {
+      members.forEach((passage, member) => {
         const piece = pieceResult(pieceResults, offset + member);
-        if (tooShort(piece) && block) rows.push(block);
-        else rows.push(piece);
+        if (heldOwn(passage, piece)) rows.push(piece);
+        else if (block) rows.push(block);
+        else rows.push(tooShort(piece) ? piece : { kind: "reason", reason: "not enough to score" });
       });
       offset += members.length;
     });
@@ -554,8 +573,12 @@
     pageShare: pageShare,
     scoreGroups: scoreGroups,
     expandScores: expandScores,
+    keepsOwnScore: keepsOwnScore,
+    canScoreAlone: canScoreAlone,
     groupsForBlockScore: groupsForBlockScore,
     mergeGroupScores: mergeGroupScores,
+    SHORT_SCORE_WORDS: SHORT_SCORE_WORDS,
+    ALONE_MIN_WORDS: ALONE_MIN_WORDS,
     badgeView: badgeView,
     freshPassages: freshPassages,
     paintLikely: paintLikely,

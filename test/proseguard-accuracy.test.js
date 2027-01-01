@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const pg = require("../src/proseguard.js");
+const { scoreGroups, groupsForBlockScore, mergeGroupScores, keepsOwnScore } = require("../src/marks.js");
 
 const labeled = require("../fixtures/proseguard/labeled.json");
 const measured = require("../fixtures/proseguard/measured.json");
@@ -151,6 +152,70 @@ test("the vendored WASM records false positives on the labeled human set", async
     assert.equal(measured.summary.knownFalsePositive.aiPct, 91.2);
     assert.ok(summary.chipFalsePositives > 0);
     assert.ok(summary.strongFalsePositives > 0);
+    assert.equal(loaded.fetchCalls(), 0);
+  } finally {
+    globalThis.ProseGuardWasm = previous;
+  }
+});
+
+test("grouped short human passages are not painted from an error-prone piece score", async () => {
+  const loaded = loadEngine();
+  const previous = globalThis.ProseGuardWasm;
+  globalThis.ProseGuardWasm = loaded.engine;
+  try {
+    await loaded.engine.initWasmEngine();
+    const short = labeled.passages.filter((passage) => passage.words >= 30 && passage.words <= 70);
+    const flagged = [];
+    for (const passage of short) {
+      const piece = await pg.scoreText(passage.text, {
+        genreCode: labeled.genreCode,
+        sensitivityCode: labeled.sensitivityCode,
+      });
+      if (piece.kind === "score" && piece.ai > 0.5) flagged.push({ passage, piece });
+    }
+    assert.ok(flagged.length > 0);
+    const passages = short.map((passage) => ({ text: passage.text }));
+    assert.equal(passages.every((passage) => keepsOwnScore(passage) === false), true);
+    const groups = scoreGroups(passages);
+    const pieceResults = [];
+    for (const passage of passages) {
+      pieceResults.push(await pg.scoreText(passage.text, {
+        genreCode: labeled.genreCode,
+        sensitivityCode: labeled.sensitivityCode,
+      }));
+    }
+    const needed = groupsForBlockScore(groups, pieceResults);
+    assert.ok(needed.length > 0);
+    const blockResults = [];
+    for (const item of needed) {
+      blockResults.push(await pg.scoreText(item.text, {
+        genreCode: labeled.genreCode,
+        sensitivityCode: labeled.sensitivityCode,
+      }));
+    }
+    const rows = mergeGroupScores(groups, pieceResults, needed, blockResults);
+    const council = short.findIndex((passage) => passage.id === "human-council");
+    assert.ok(council >= 0);
+    assert.equal(pieceResults[council].ai, 0.912);
+    assert.notEqual(rows[council].ai, 0.912);
+    const academic = short.findIndex((passage) => passage.id === "human-academic-short");
+    assert.ok(academic >= 0);
+    assert.ok(pieceResults[academic].ai > 0.5);
+    let academicGroup = -1;
+    let seen = 0;
+    groups.forEach((group, index) => {
+      if (academic >= seen && academic < seen + group.length) academicGroup = index;
+      seen += group.length;
+    });
+    const academicBlock = needed.findIndex((item) => item.index === academicGroup);
+    assert.ok(academicBlock >= 0);
+    assert.equal(rows[academic].ai, blockResults[academicBlock].ai);
+    assert.equal(rows[academic].ai > 0.5, false);
+    for (let i = 0; i < rows.length; i++) {
+      if (rows[i] && rows[i].kind === "unavailable") {
+        assert.equal(Object.hasOwn(rows[i], "ai"), false);
+      }
+    }
     assert.equal(loaded.fetchCalls(), 0);
   } finally {
     globalThis.ProseGuardWasm = previous;

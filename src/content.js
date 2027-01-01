@@ -153,20 +153,34 @@
     const groups = typeof lens.scoreGroups === "function"
       ? lens.scoreGroups(passages)
       : passages.map((passage) => [passage]);
-    const texts = passages.map((passage) => passage.text);
+    const ownAt = passages.map((_passage, index) => index).filter((index) => {
+      const passage = passages[index];
+      if (typeof lens.keepsOwnScore === "function") return lens.keepsOwnScore(passage);
+      if (typeof lens.canScoreAlone === "function") return lens.canScoreAlone(passage);
+      return true;
+    });
+    const ownTexts = ownAt.map((index) => passages[index].text);
     const shipped = [closeSpan(groupSpan, { passage_count: passages.length, group_count: groups.length })];
-    const scoreSpan = beginSpan("score", traceParentOf(pageSpan), { passage_count: texts.length });
-    return askScores(texts, traceParentOf(scoreSpan)).then((pieceResults) => {
-      if (!Array.isArray(pieceResults)) {
-        shipped.push(closeSpan(scoreSpan, { result: "unavailable", passage_count: texts.length }));
+    const scoreSpan = beginSpan("score", traceParentOf(pageSpan), { passage_count: ownTexts.length });
+    const missing = { kind: "reason", reason: "not enough to score" };
+    const asked = ownTexts.length === 0
+      ? Promise.resolve([])
+      : askScores(ownTexts, traceParentOf(scoreSpan));
+    return asked.then((ownResults) => {
+      if (ownTexts.length > 0 && !Array.isArray(ownResults)) {
+        shipped.push(closeSpan(scoreSpan, { result: "unavailable", passage_count: ownTexts.length }));
         shipSpans(shipped);
         return unavailable(passages);
       }
+      const pieceResults = passages.map(() => missing);
+      ownAt.forEach((index, slot) => {
+        pieceResults[index] = ownResults && ownResults[slot] ? ownResults[slot] : { kind: "unavailable" };
+      });
       const needed = typeof lens.groupsForBlockScore === "function"
         ? lens.groupsForBlockScore(groups, pieceResults)
         : [];
       if (needed.length === 0) {
-        shipped.push(closeSpan(scoreSpan, { result: resultKind(pieceResults), passage_count: texts.length }));
+        shipped.push(closeSpan(scoreSpan, { result: resultKind(pieceResults), passage_count: ownTexts.length }));
         shipSpans(shipped);
         if (typeof lens.mergeGroupScores === "function") {
           return lens.mergeGroupScores(groups, pieceResults, [], []);
@@ -175,12 +189,24 @@
       }
       const blockTexts = needed.map((item) => item.text);
       return askScores(blockTexts, traceParentOf(scoreSpan)).then((blockResults) => {
+        if (!Array.isArray(blockResults)) {
+          shipped.push(closeSpan(scoreSpan, { result: "unavailable", passage_count: ownTexts.length + blockTexts.length }));
+          shipSpans(shipped);
+          const failed = pieceResults.map((piece, index) => {
+            if (ownAt.indexOf(index) !== -1) return piece;
+            return { kind: "unavailable" };
+          });
+          if (typeof lens.mergeGroupScores === "function") {
+            return lens.mergeGroupScores(groups, failed, needed, needed.map(() => ({ kind: "unavailable" })));
+          }
+          return unavailable(passages);
+        }
         const merged = typeof lens.mergeGroupScores === "function"
           ? lens.mergeGroupScores(groups, pieceResults, needed, blockResults)
           : pieceResults;
         shipped.push(closeSpan(scoreSpan, {
           result: resultKind(merged),
-          passage_count: texts.length + blockTexts.length,
+          passage_count: ownTexts.length + blockTexts.length,
         }));
         shipSpans(shipped);
         return merged;

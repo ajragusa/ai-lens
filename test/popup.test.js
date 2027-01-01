@@ -617,6 +617,8 @@ test("a short page keeps the corner badge", async () => {
       pageShare: marks.pageShare,
       scoreGroups: marks.scoreGroups,
       expandScores: marks.expandScores,
+      keepsOwnScore: marks.keepsOwnScore,
+      canScoreAlone: marks.canScoreAlone,
       groupsForBlockScore: marks.groupsForBlockScore,
       mergeGroupScores: marks.mergeGroupScores,
       freshPassages: marks.freshPassages,
@@ -637,14 +639,16 @@ test("a short page keeps the corner badge", async () => {
   assert.equal(listeners.length, 1);
 });
 
-function groupedScan(score) {
+function groupedScan(score, words, count) {
   const listeners = [];
   const messages = [];
   const painted = [];
   const marks = require("../src/marks.js");
   const code = fs.readFileSync(path.join(__dirname, "..", "src", "content.js"), "utf8");
   const texts = [];
-  for (let i = 0; i < 8; i++) texts.push(("word" + i + " ").repeat(50).trim());
+  const width = words || 50;
+  const total = count || 8;
+  for (let i = 0; i < total; i++) texts.push(("word" + i + " ").repeat(width).trim());
   const nodes = texts.map(() => ({ isConnected: true }));
   const context = {
     chrome: {
@@ -666,6 +670,8 @@ function groupedScan(score) {
       pageShare: marks.pageShare,
       scoreGroups: marks.scoreGroups,
       expandScores: marks.expandScores,
+      keepsOwnScore: marks.keepsOwnScore,
+      canScoreAlone: marks.canScoreAlone,
       groupsForBlockScore: marks.groupsForBlockScore,
       mergeGroupScores: marks.mergeGroupScores,
     },
@@ -679,9 +685,9 @@ test("a mixed group paints each passage with its own score", async () => {
   const scan = groupedScan((message) => {
     return Promise.resolve(message.texts.map((text) => ({
       kind: "score",
-      ai: text.startsWith("word0") || text.startsWith("word1") || text.startsWith("word2") || text.startsWith("word3") ? 0.2 : 0.8,
+      ai: Number(text.slice(4, 5)) % 2 === 0 ? 0.2 : 0.8,
     })));
-  });
+  }, 90);
   let replied = null;
   scan.listeners[0]({ type: "scan" }, {}, (response) => { replied = response; });
   for (let i = 0; i < 8 && scan.painted.length === 0; i++) {
@@ -694,30 +700,111 @@ test("a mixed group paints each passage with its own score", async () => {
   const mixed = groups.find((group) => group.length > 1);
   const start = groups.slice(0, groups.indexOf(mixed)).reduce((sum, group) => sum + group.length, 0);
   assert.equal(scan.painted[0].results[start].ai, 0.2);
-  assert.equal(scan.painted[0].results[start + mixed.length - 1].ai, 0.8);
+  assert.equal(scan.painted[0].results[start + 1].ai, 0.8);
   assert.equal(replied.passages, 8);
 });
 
-test("short passages that cannot be scored alone share the block score", async () => {
+test("short passages that cannot keep their own score share the block score", async () => {
   const scan = groupedScan((message) => {
-    if (message.texts.length === 8) {
-      return Promise.resolve(message.texts.map(() => ({ kind: "reason", reason: "not enough to score" })));
-    }
-    return Promise.resolve(message.texts.map((_text, index) => ({ kind: "score", ai: index === 0 ? 0.2 : 0.8 })));
+    return Promise.resolve(message.texts.map((_text, index) => ({
+      kind: "score",
+      ai: index === 0 ? 0.19 : 0.22,
+    })));
   });
   scan.listeners[0]({ type: "scan" }, {}, () => {});
   for (let i = 0; i < 8 && scan.painted.length === 0; i++) {
     await new Promise((resolve) => setImmediate(resolve));
   }
   const sent = scan.messages.filter((message) => message.type === "score-passages");
-  assert.equal(sent.length, 2);
-  assert.deepEqual(sent[0].texts, scan.texts);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].texts.includes(scan.texts[0]), false);
   const groups = scan.marks.scoreGroups(scan.texts.map((text) => ({ text })));
-  assert.equal(sent[1].texts.length, groups.length);
-  assert.equal(sent[1].texts[0], groups[0].map((passage) => passage.text).join("\n\n"));
+  assert.equal(sent[0].texts.length, groups.length);
+  assert.equal(sent[0].texts[0], groups[0].map((passage) => passage.text).join("\n\n"));
+  assert.equal(scan.painted[0].results[0].ai, 0.19);
+  assert.equal(scan.painted[0].results[0].ai > 0.5, false);
+  assert.equal(scan.painted[0].results[groups[0].length - 1].ai, 0.19);
+  assert.equal(scan.painted[0].results[scan.painted[0].results.length - 1].ai, 0.22);
+});
+
+test("short passages that cannot be scored alone share the block score", async () => {
+  const scan = groupedScan((message) => {
+    return Promise.resolve(message.texts.map((_text, index) => ({ kind: "score", ai: index === 0 ? 0.2 : 0.8 })));
+  }, 20, 24);
+  scan.listeners[0]({ type: "scan" }, {}, () => {});
+  for (let i = 0; i < 8 && scan.painted.length === 0; i++) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  const sent = scan.messages.filter((message) => message.type === "score-passages");
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].texts.includes(scan.texts[0]), false);
+  const groups = scan.marks.scoreGroups(scan.texts.map((text) => ({ text })));
+  assert.equal(sent[0].texts.length, groups.length);
+  assert.equal(sent[0].texts[0], groups[0].map((passage) => passage.text).join("\n\n"));
   assert.equal(scan.painted[0].results[0].ai, 0.2);
   assert.equal(scan.painted[0].results[groups[0].length - 1].ai, 0.2);
   assert.equal(scan.painted[0].results[scan.painted[0].results.length - 1].ai, 0.8);
+});
+
+test("a scan does not spend the passage budget on pieces that cannot be scored alone", async () => {
+  const listeners = [];
+  const messages = [];
+  const painted = [];
+  const marks = require("../src/marks.js");
+  const code = fs.readFileSync(path.join(__dirname, "..", "src", "content.js"), "utf8");
+  const shorts = [];
+  for (let i = 0; i < 40; i++) shorts.push(("short" + i + " ").repeat(12).trim());
+  const longs = [];
+  for (let i = 0; i < 8; i++) longs.push(("long" + i + " ").repeat(50).trim());
+  const texts = shorts.concat(longs);
+  const nodes = texts.map(() => ({ isConnected: true }));
+  const context = {
+    chrome: {
+      runtime: {
+        onMessage: { addListener(fn) { listeners.push(fn); } },
+        sendMessage(message) {
+          messages.push(message);
+          if (message.type === "score-passages") {
+            return Promise.resolve(message.texts.map(() => ({ kind: "score", ai: 0.2 })));
+          }
+          return Promise.resolve();
+        },
+      },
+    },
+    document: {},
+    AILens: {
+      collect() {
+        return nodes.map((node, index) => ({ id: "block-" + index, text: texts[index], node: node }));
+      },
+      paintLikely(_document, passages, results) { painted.push({ passages, results }); },
+      pageShare: marks.pageShare,
+      scoreGroups: marks.scoreGroups,
+      expandScores: marks.expandScores,
+      keepsOwnScore: marks.keepsOwnScore,
+      canScoreAlone: marks.canScoreAlone,
+      groupsForBlockScore: marks.groupsForBlockScore,
+      mergeGroupScores: marks.mergeGroupScores,
+    },
+  };
+  vm.createContext(context);
+  vm.runInContext(code, context);
+  listeners[0]({ type: "scan" }, {}, () => {});
+  for (let i = 0; i < 8 && painted.length === 0; i++) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  const sent = messages.filter((message) => message.type === "score-passages");
+  const spent = sent.reduce((sum, message) => sum + message.texts.length, 0);
+  assert.ok(spent <= 48, "scan spent " + spent + " of the tab budget");
+  for (const message of sent) {
+    for (const text of message.texts) {
+      assert.equal(shorts.includes(text), false);
+    }
+  }
+  assert.ok(sent.length >= 1);
+  assert.equal(painted[0].results.length, texts.length);
+  assert.equal(painted[0].results[0].kind, "score");
+  assert.equal(painted[0].results[0].ai, 0.2);
+  assert.equal(painted[0].results[painted[0].results.length - 1].kind, "score");
 });
 
 test("content script registers one scan listener", async () => {
