@@ -260,7 +260,9 @@ test("Help discloses page reads, remote sends, Automatic scans, and the collecto
   assert.match(about, /Your LLM and Custom Scorer send the passage text/);
   assert.match(about, /Automatic asks Chrome for access to the pages you open/);
   assert.match(about, /optional trace collector/);
-  assert.match(about, /score host/);
+  assert.match(about, /in Your LLM and Custom Scorer those spans include the score host/);
+  assert.match(about, /still receives timing spans in this mode, with no score host/);
+  assert.doesNotMatch(about, /timing spans and the score host/);
   assert.match(about, /https:\/\//);
   assert.match(about, /localhost or 127\.0\.0\.1/);
   assert.match(about, /ProseGuard \(local\) is the default/);
