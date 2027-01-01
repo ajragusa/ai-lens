@@ -2,22 +2,35 @@
 
 **Copyright Andrew Ragusa 2027.**
 
-AI Lens is two programs. The Chrome extension is loaded from this directory. The scorer in `scorer/` is a separate process the extension does not import. You can use the extension with a chat model and never run `scorer/`. You can run `scorer/` and call it with curl before the extension is loaded.
+AI Lens is a Chrome extension. **ProseGuard (local)** scores in the extension with the engine it ships and keeps passage text in the browser. **Your LLM** and **Custom Scorer** send passage text to a URL you run. The scorer in `scorer/` is a separate process the extension does not import. You can use ProseGuard, or a chat model, and never run `scorer/`. You can run `scorer/` and call it with curl before the extension is loaded.
 
-Pick one model below and follow that section. A chat model is **Your LLM** in the popup. Mesmer, Smaug, and a GGUF scored by curvature are **Custom Scorer**, and each of those is a different way to start `python -m scorer.server`.
+Pick one mode and follow that section. **ProseGuard (local)** uses the bundled engine. A chat model is **Your LLM** in the popup. Mesmer, Smaug, and a GGUF scored by curvature are **Custom Scorer**, and each of those is a different way to start `python -m scorer.server`.
 
 | Model | Where it runs | Popup |
 | --- | --- | --- |
+| [ProseGuard (local)](#use-proseguard-local) | The extension service worker | **ProseGuard (local)**. No URL. Genre and sensitivity |
 | [Chat model](#deploy-a-chat-model) (llama.cpp server, Ollama, or any OpenAI-compatible URL) | That server's own process | **Your LLM**. URL is `.../v1/chat/completions`. Model name when the server requires one |
 | [GGUF curvature](#deploy-a-gguf-with-curvature) | `scorer/` on port `8787` | **Custom Scorer**. URL is `http://127.0.0.1:8787/score`. No model field |
 | [Mesmer 4B](#deploy-mesmer-4b) | `scorer/` on port `8787` | Same Custom Scorer URL |
 | [Smaug-AI-Text-Detector-E4B](#deploy-smaug) | `scorer/` on port `8787` | Same Custom Scorer URL |
 
-The scorer listens on `127.0.0.1` port `8787` and speaks HTTP. `SCORER_HOST` and `SCORER_PORT` change that bind. There is no TLS inside the process. Put an HTTPS proxy in front of it before any client other than localhost can open the port, and leave `SCORER_HOST` unset unless that proxy is on another machine. One process loads one detector. Restart it with a different `SCORER_FORWARD` and `MODEL_PATH` to change models. The extension stores the chat settings and the scorer settings separately, so switching the popup does not erase the other URL.
+The scorer listens on `127.0.0.1` port `8787` and speaks HTTP. `SCORER_HOST` and `SCORER_PORT` change that bind. There is no TLS inside the process. Put an HTTPS proxy in front of it before any client other than localhost can open the port, and leave `SCORER_HOST` unset unless that proxy is on another machine. One process loads one detector. Restart it with a different `SCORER_FORWARD` and `MODEL_PATH` to change models. The extension stores the chat settings and the scorer settings separately, so switching the popup does not erase the other URL. Switching to **ProseGuard (local)** leaves those URLs in place.
+
+## Use ProseGuard (local)
+
+**ProseGuard (local)** keeps passage text in the browser. The service worker loads the embedded ProseGuard-ML engine (`src/proseguard-wasm-loader.js` and `src/proseguard.js`) and scores each passage there. There is no `scorer/` process, no score URL, and no bearer token. A passage under 30 words is `not enough to score`. A failed engine stays `unavailable`.
+
+Popup:
+
+- Mode: **ProseGuard (local)**
+- Genre: General / essays, Academic, News / journalism, or Marketing / SEO / social
+- Sensitivity: Conservative, Balanced, or Strict audit
+
+**Your LLM** and **Custom Scorer** still send passages to the saved URL. How those modes run is the rest of this guide. The engine license is [proseguard-ML-LICENSE.txt](../proseguard-ML-LICENSE.txt). See [NOTICE](../NOTICE).
 
 ## Extension
 
-Load the unpacked directory as the [README](../README.md) describes. Point **Custom Scorer** at:
+Load the unpacked directory as the [README](../README.md) describes. **ProseGuard (local)** needs no URL. Point **Custom Scorer** at:
 
 ```text
 https://scorer.example/score
@@ -27,7 +40,7 @@ Use `http://127.0.0.1:8787/score` only when the browser and the process are on t
 
 **Trace collector** is under **Advanced** in the popup. Set the collector base URL, such as `http://127.0.0.1:4318`. The extension posts to `<base>/v1/traces` unless the saved URL already ends in `/v1/traces`. **Collector headers** use `key=value` pairs separated by commas, for example `Authorization=Bearer%20<token>`. Those headers go only to the collector. Leave the field empty and the extension exports nothing.
 
-A page scan exports `extract`, `select`, `group`, `score`, and `paint`. The service worker adds `score-passages` and `http.post`, and sends `traceparent` on the score request so the scorer spans hang off the same trace. The service name on those spans is `ai-lens`.
+A page scan exports `extract`, `select`, `group`, `score`, and `paint`. The service worker adds `score-passages`. In **Your LLM** and **Custom Scorer** it adds `http.post` and sends `traceparent` on the score request so the scorer spans hang off the same trace. In **ProseGuard (local)** it adds `proseguard.analyze` and sends no score request. Those spans do not include the passage. The service name on those spans is `ai-lens`.
 
 ## Deploy a chat model
 
