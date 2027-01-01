@@ -42,6 +42,8 @@ from scorer.mesmer_speed import (
 )
 from scorer.server import (
     MAX_BODY,
+    METRICS_SAMPLE_LIMIT,
+    Metrics,
     _forward_kind,
     _mesmer_requested,
     _resolve_model_path,
@@ -2246,6 +2248,30 @@ class HttpTests(unittest.TestCase):
         self.assertGreaterEqual(self.app.metrics.requests, 21)
         self.assertTrue(self.app.metrics.forward_ms)
         self.assertTrue(self.app.metrics.scores)
+
+
+class MetricsTests(unittest.TestCase):
+    def test_score_and_latency_samples_stay_bounded(self):
+        limit = 8
+        metrics = Metrics(sample_limit=limit)
+        for index in range(limit + 5):
+            metrics.record("score", float(index), float(index), float(index) / 2)
+        self.assertEqual(metrics.requests, limit + 5)
+        self.assertEqual(len(metrics.scores), limit)
+        self.assertEqual(len(metrics.e2e_ms), limit)
+        self.assertEqual(len(metrics.forward_ms), limit)
+        self.assertEqual(list(metrics.scores)[0], 5.0)
+        self.assertEqual(list(metrics.e2e_ms)[0], 5.0)
+        self.assertEqual(list(metrics.forward_ms)[0], 2.5)
+        self.assertEqual(Metrics().sample_limit, METRICS_SAMPLE_LIMIT)
+
+    def test_failed_score_is_not_stored_as_human_zero(self):
+        metrics = Metrics(sample_limit=4)
+        metrics.record("error", None, 3.0, None)
+        self.assertEqual(metrics.requests, 1)
+        self.assertEqual(list(metrics.e2e_ms), [3.0])
+        self.assertEqual(list(metrics.scores), [])
+        self.assertEqual(list(metrics.forward_ms), [])
 
 
 class TelemetryTests(unittest.TestCase):
