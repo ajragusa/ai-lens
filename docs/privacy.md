@@ -27,13 +27,13 @@ The extension does not collect a user account, payment data, or a browsing histo
 
 On a scan, the content script reads visible passage text from the page. That text is used only to produce a score and to draw marks on that page. A failed score stays `unavailable`. It is not treated as a human score of 0.
 
-**Manual** is the default. Page text is read for scoring when the user presses **Score this page**.
+**ProseGuard (local)** is the default mode, and **Manual** is the default scan. Page text is read for scoring when the user presses **Score this page**. Manual uses temporary access to the open tab.
 
 ## ProseGuard (local)
 
-**ProseGuard (local)** scores passage text in the extension service worker with the bundled ProseGuard-ML engine. That mode needs no score URL and no token. Passage text stays in the browser. It is not sent to the developer or to a score server.
+**ProseGuard (local)** is the default. It scores passage text in the extension service worker with the bundled ProseGuard-ML engine. That mode needs no score URL and no token. Passage text stays in the browser. It is not sent to the developer or to a score server. A fresh install can score with no saved URL.
 
-The optional timing collector, described below, can still send timing spans in this mode. Those spans do not include the passage.
+The optional timing collector, described below, can still send timing spans and the score host in this mode. Those spans do not include the passage.
 
 ## Your LLM and Custom Scorer
 
@@ -41,7 +41,7 @@ The optional timing collector, described below, can still send timing spans in t
 
 The developer does not operate that URL and does not receive the passages. The person or service that runs the saved URL receives the passage text and must handle it under its own practices.
 
-A remote score URL should use HTTPS. The popup accepts `http://` or `https://`. Documented local defaults use HTTP on the same computer, such as `http://127.0.0.1:8080/v1/chat/completions` and `http://127.0.0.1:8787/score`.
+A remote score URL must be `https://`. `http://` is allowed only for `localhost` or `127.0.0.1`. A remote `http://` score URL is refused, and that score stays `unavailable`. Documented local defaults use HTTP on the same computer, such as `http://127.0.0.1:8080/v1/chat/completions` and `http://127.0.0.1:8787/score`.
 
 ## Authorization token
 
@@ -51,7 +51,7 @@ Each of Your LLM and Custom Scorer keeps its own URL, model name, and token. Swi
 
 ## Automatic scans
 
-**Automatic** scores a visible page without a click on **Score this page**. A hidden tab waits until the user opens it. The same passage text is not sent twice. A tab sends at most 48 passages a minute, and the extension sends at most 120 a minute across every tab. Past that, extra passages stay unmarked.
+**Automatic** asks Chrome for optional host access to `http://*/*` and `https://*/*`. If that access is granted, Automatic scores a visible page without a click on **Score this page**. If the access is denied, the scan setting stays **Manual**. A hidden tab waits until the user opens it. The same passage text is not sent twice. A tab sends at most 48 passages a minute, and the extension sends at most 120 a minute across every tab. Past that, extra passages stay unmarked.
 
 In Automatic mode:
 
@@ -67,7 +67,7 @@ In Automatic mode:
 
 The collector receives timing and request metadata. That includes span names, durations, passage counts, mode, result kind, HTTP status, the score host (`server.address`), and the score path (`http.route`). Passage text, prompts, and the bearer token are dropped before export. Collector headers the user types go only to that collector URL.
 
-Leave the collector field empty to export nothing. A remote collector URL should use HTTPS. The documented example is `http://127.0.0.1:4318` on the same computer.
+Leave the collector field empty to export nothing. A remote collector URL must be `https://`. `http://` is allowed only for `localhost` or `127.0.0.1`. A remote `http://` collector URL is refused and exports nothing. The documented example is `http://127.0.0.1:4318` on the same computer.
 
 ## Who receives data
 

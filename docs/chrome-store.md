@@ -26,16 +26,16 @@ Three modes do that scoring:
 - **Your LLM** sends passage text to a chat-completions URL you run, such as llama.cpp, Ollama, or another OpenAI-compatible server.
 - **Custom Scorer** sends passage text to a program you run. The scorer in this repository is one such program.
 
-The extension does not call a vendor API on its own. You choose the mode. Fresh installs start on Your LLM and Manual. Your LLM and Custom Scorer need a reachable model URL before they can score. ProseGuard (local) scores with no URL.
+The extension does not call a vendor API on its own. You choose the mode. Fresh installs start on ProseGuard (local) and Manual, so Score this page can score with no URL. Your LLM and Custom Scorer need a reachable model URL before they can score. A remote score URL or collector URL must be `https://`. `http://` is allowed only for `localhost` or `127.0.0.1`.
 
 **What the extension reads and sends**
 
 - AI Lens reads visible passage text on the `http` or `https` page you have open. Hidden text and password fields are not scored.
-- **Manual** is the default. Nothing is sent until you press **Score this page**.
-- **Automatic** reads a visible page as you view it, including passages that appear later. A hidden tab waits until you open it.
-- Your LLM and Custom Scorer send that page text to the URL you save. The optional bearer token goes only as an `Authorization` header to that URL.
-- ProseGuard (local) keeps passage text in the browser.
-- The optional Trace collector under Advanced is off until you save a collector URL. When it is set, a scan sends timing spans and the score host. Passage text and the token stay out of that export.
+- **Manual** is the default. The open page is read when you press **Score this page**. Manual uses `activeTab` and `scripting`.
+- **Automatic** asks for optional host access to pages you open. After that grant, it reads a visible page as you view it, including passages that appear later. A hidden tab waits until you open it. If the host-access prompt is denied, scoring stays Manual.
+- Your LLM and Custom Scorer send that page text to the URL you save. The optional bearer token goes only as an `Authorization` header to that URL. A remote URL must be `https://`. `http://` is allowed only for `localhost` or `127.0.0.1`.
+- ProseGuard (local) is the default and keeps passage text in the browser.
+- The optional Trace collector under Advanced is off until you save a collector URL. When it is set, a scan sends timing spans and the score host. Passage text and the token stay out of that export. A remote collector URL follows the same `https://` rule.
 
 A failed score stays unmarked. It is not shown as a human score of 0. Passages under 30 words stay unmarked.
 
@@ -57,21 +57,19 @@ Saves the mode, scan setting, score URLs, model name, bearer tokens, ProseGuard 
 
 ### `activeTab`
 
-Lets the popup act on the tab the user is viewing when they press **Score this page**. Scoring starts from that gesture in Manual mode.
+Lets the popup read the tab the user is viewing when they press **Score this page**. Manual scoring uses this temporary access. The default scan is Manual, so a fresh install does not need persistent host access.
 
 ### `scripting`
 
-Injects the packaged content scripts and overlay stylesheet when a page needs them, so AI Lens can read visible passages and draw marks. The scripts are in the extension package.
+Injects the packaged content scripts and overlay stylesheet into the open tab for a Manual score, and registers those scripts after Automatic host access is granted, so AI Lens can read visible passages and draw marks. The scripts are in the extension package.
 
-### Host permission `http://*/*`
+### Optional host permission `http://*/*`
 
-Lets the content script run on `http` pages the user opens, including Automatic scoring of a visible page. Also lets the service worker POST to a user-saved `http` score URL or collector URL, including the documented localhost defaults.
+Requested when the user chooses **Automatic**, so the content script can run on `http` pages the user opens and score a visible page without another click. Also requested for a saved `http` score URL or collector URL on `localhost` or `127.0.0.1`. This access is optional. A denied Automatic prompt leaves scoring on Manual.
 
-### Host permission `https://*/*`
+### Optional host permission `https://*/*`
 
-Lets the content script run on `https` pages the user opens, including Automatic scoring of a visible page. Also lets the service worker POST to a user-saved `https` score URL or collector URL.
-
-Broad host access is required because the user can open any `http` or `https` page, choose Automatic scoring, and save a score URL or collector URL on any host. Default scan mode is Manual.
+Requested when the user chooses **Automatic**, so the content script can run on `https` pages the user opens and score a visible page without another click. Also requested for a saved remote `https` score URL or collector URL. This access is optional. Default scan mode is Manual.
 
 ## Privacy practices notes
 
@@ -81,8 +79,8 @@ These notes match [docs/privacy.md](privacy.md). They are for the dashboard Priv
 - Web browsing activity: yes. Scoring uses the open tab. Automatic reads pages as they are viewed.
 - Authentication information: yes. Optional bearer token and optional collector headers.
 - User data is used only to score the open page and to show those scores.
-- Your LLM and Custom Scorer transfer passage text to the URL the user saved.
-- The optional collector, when set, transfers timing spans and the score host to the URL the user saved.
+- Your LLM and Custom Scorer transfer passage text to the URL the user saved. A remote URL must be `https://`. `http://` is allowed only for `localhost` or `127.0.0.1`.
+- The optional collector, when set, transfers timing spans and the score host to the URL the user saved, under the same URL rule.
 - The developer does not receive this data.
 - Limited Use: certify the Limited Use statement in [docs/privacy.md](privacy.md).
 
@@ -100,17 +98,17 @@ Chrome 103 or later is required.
 4. Open an `http` or `https` page with several visible paragraphs of more than a few words. `chrome://` pages cannot be scored.
 5. Open the AI Lens popup.
 
-Fresh settings are **Your LLM** and **Manual**. **Score this page** with an empty URL stays unavailable. That empty-URL result is expected.
+Fresh settings are **ProseGuard (local)** and **Manual**. **Score this page** can score that page with no URL and no server.
 
 ### ProseGuard scores with no server
 
-1. In the popup, choose **ProseGuard (local)**.
+1. Leave the popup on **ProseGuard (local)**, which is the default.
 2. Leave Genre on **General / essays** and Sensitivity on **Balanced**.
 3. Leave **When to score** on **Manual**.
 4. Leave **Trace collector** empty.
 5. Press **Score this page**.
 
-The page should mark scored passages and show a corner badge, or show **not enough to score** when the page has no passage long enough. No score server is required. A network collector is not required. Passage text stays in the browser.
+The page should mark scored passages and show a corner badge, or show **not enough to score** when the page has no passage long enough. No score server is required. A network collector is not required. Passage text stays in the browser. Manual uses temporary access to the open tab.
 
 ProseGuard can mark short human passages as AI. That is a known limit of the local engine, not a failed install.
 
@@ -118,26 +116,26 @@ ProseGuard can mark short human passages as AI. That is a known limit of the loc
 
 1. Start a chat model the reviewer can reach. [docs/deployment.md](deployment.md) covers llama.cpp's server, Ollama, and any OpenAI-compatible chat-completions URL.
 2. In the popup, choose **Your LLM**.
-3. Save that server's chat-completions URL. Fill in **Model** only when the server requires a name.
+3. Save that server's chat-completions URL. A remote URL must be `https://`. `http://` is allowed only for `localhost` or `127.0.0.1`. Fill in **Model** only when the server requires a name.
 4. Save a bearer token only when that server requires one.
 5. Leave **When to score** on **Manual**.
 6. Press **Score this page** on an `http` or `https` article.
 
-The extension sends the page passages to that URL and marks the replies. If the URL is empty or the model is not reachable, the score stays unavailable.
+The extension sends the page passages to that URL and marks the replies. If the URL is empty, refused, or the model is not reachable, the score stays unavailable.
 
 ### Custom Scorer needs a reachable model
 
 1. Start a scorer the reviewer can reach. This repository's `scorer/` process is documented in [docs/deployment.md](deployment.md). It listens on `127.0.0.1:8787` unless `SCORER_HOST` and `SCORER_PORT` say otherwise. `SCORER_TOKEN` is required for `POST /score`.
 2. In the popup, choose **Custom Scorer**.
-3. Save that program's score URL, for example `http://127.0.0.1:8787/score`.
+3. Save that program's score URL, for example `http://127.0.0.1:8787/score`. A remote scorer URL must be `https://`.
 4. Save the same bearer token the scorer expects.
 5. Leave **When to score** on **Manual**.
 6. Press **Score this page**.
 
-If the scorer is not running, the score stays unavailable. ProseGuard (local) remains the path that scores with no server.
+If the scorer is not running, the score stays unavailable. A remote `http://` URL is refused. ProseGuard (local) remains the path that scores with no server.
 
 ### Optional checks
 
-- **Automatic** scores a visible page without pressing **Score this page**. Your LLM and Custom Scorer do that only after a URL is saved.
+- **Automatic** asks Chrome for optional host access to `http://*/*` and `https://*/*`. After that grant, a visible page is scored without pressing **Score this page**. If the prompt is denied, scoring stays Manual. Your LLM and Custom Scorer do Automatic scoring only after a reachable URL is saved.
 - **Off** clears the marks and sends nothing.
-- An empty Trace collector exports nothing. A saved collector URL receives timing spans only.
+- An empty Trace collector exports nothing. A saved collector URL receives timing spans and the score host. A remote collector URL must be `https://`. `http://` is allowed only for `localhost` or `127.0.0.1`.
