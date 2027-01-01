@@ -35,6 +35,7 @@ test("popup request keeps the token out of the body", () => {
   assert.equal(body.messages[0].role, "system");
   assert.equal(request.headers.authorization, "Bearer secret-token");
   assert.equal(request.body.includes("secret-token"), false);
+  assert.equal(request.url.includes("secret-token"), false);
   assert.equal(Object.hasOwn(body, "text"), false);
 });
 
@@ -62,6 +63,7 @@ test("a bulk chat request lists every passage and keeps the token in the header"
   assert.match(body.messages[1].content, /Passage 2:\nSecond passage here\./);
   assert.equal(request.headers.authorization, "Bearer secret-token");
   assert.equal(request.body.includes("secret-token"), false);
+  assert.equal(request.url.includes("secret-token"), false);
 });
 
 test("custom scorer sends one list and keeps the token in the header", () => {
@@ -76,6 +78,8 @@ test("custom scorer sends one list and keeps the token in the header", () => {
   assert.equal(Object.hasOwn(body, "model"), false);
   assert.equal(request.headers.authorization, "Bearer secret-token");
   assert.equal(request.body.includes("secret-token"), false);
+  assert.equal(request.url, "http://127.0.0.1:9/score");
+  assert.equal(request.url.includes("secret-token"), false);
 });
 
 test("custom scorer sends text and keeps the token in the header", () => {
@@ -86,6 +90,9 @@ test("custom scorer sends text and keeps the token in the header", () => {
   assert.equal(Object.hasOwn(body, "model"), false);
   assert.equal(request.headers.authorization, "Bearer secret-token");
   assert.equal(request.body.includes("secret-token"), false);
+  assert.equal(request.url, "http://127.0.0.1:9/score");
+  assert.equal(request.url.includes("secret-token"), false);
+  assert.equal(request.url.includes("?"), false);
 });
 
 test("a saved endpoint from the previous build loads into Your LLM", () => {

@@ -20,6 +20,7 @@ Open a private report with the maintainer rather than a public issue when the re
 ## What you must configure
 
 - `SCORER_TOKEN` is required. An empty token rejects every `POST /score` with HTTP 401. The process still listens.
+- `GET /health` returns HTTP 200 `{"status": "ok"}` when the process is listening. It does not run the model, does not take a passage, and does not require the bearer token. The bearer token is accepted only on the `Authorization` header of `POST /score`. A token in a query string is ignored and is not written to the log.
 - The process listens on `127.0.0.1` port `8787` unless `SCORER_HOST` and `SCORER_PORT` say otherwise. It speaks plain HTTP. There is no TLS in this process. Terminate HTTPS in front of it before any client other than localhost can reach it. `SCORER_HOST=0.0.0.0` is the setting that opens the port on every interface.
 - A request that is rejected before it is scored still has its body read, or the connection is closed. Leftover bytes are not parsed as another request.
 - The token is a single shared secret compared as the exact header `Authorization: Bearer <token>`. It is not a per-user account.
