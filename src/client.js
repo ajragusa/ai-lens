@@ -308,12 +308,16 @@
       return results;
     }
     if (mode === "scorer") {
-      if (list.length === 0) return [];
-      const bulk = await scoreScorerBulk(endpoint, token, list, fetchImpl, trace, timeoutMs);
-      if (bulk) return bulk;
       const results = [];
-      for (const text of list) {
-        results.push(await scoreText(endpoint, token, text, fetchImpl, model, mode, trace, null, timeoutMs));
+      for (const chunk of chunksOf(list)) {
+        const bulk = await scoreScorerBulk(endpoint, token, chunk, fetchImpl, trace, timeoutMs);
+        if (bulk) {
+          results.push(...bulk);
+          continue;
+        }
+        for (const text of chunk) {
+          results.push(await scoreText(endpoint, token, text, fetchImpl, model, mode, trace, null, timeoutMs));
+        }
       }
       return results;
     }

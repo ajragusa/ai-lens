@@ -145,7 +145,7 @@ curl -sS http://127.0.0.1:8787/score \
   -d '{"texts":["<passage>", "<passage>"]}'
 ```
 
-One passage returns one JSON object. A list returns a JSON array of those objects, in the same order. There is no other route. `POST` to any other path is HTTP 404 `{"reason": "not found"}`. `GET` is not implemented and returns HTTP 501. There is no health URL. A wrong or missing token is the check that the process is up: it returns HTTP 401 `{"reason": "unauthorized"}` without loading the passage into the model.
+One passage returns one JSON object. A list returns a JSON array of those objects, in the same order. The extension sends a page as one list. A page longer than 24 passages or about 12,000 characters is split into a few of those requests. If the array is missing, those passages are scored one at a time. A failed or unparsable reply stays `unavailable`. There is no other route. `POST` to any other path is HTTP 404 `{"reason": "not found"}`. `GET` is not implemented and returns HTTP 501. There is no health URL. A wrong or missing token is the check that the process is up: it returns HTTP 401 `{"reason": "unauthorized"}` without loading the passage into the model.
 
 | Status | When |
 | --- | --- |
