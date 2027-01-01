@@ -45,6 +45,23 @@ test("article fixture keeps the lead and drops chrome", () => {
   assert.equal(passages.length, 2);
 });
 
+test("stylesheet-hidden text stays on the page", () => {
+  const document = new JSDOM(`<!doctype html><html><head>
+    <style>.gone { display: none; } .invis { visibility: hidden; }</style>
+  </head><body>
+    <p>The council met on Tuesday and approved the budget in a short public session.</p>
+    <div class="gone"><p>The recovery code is hidden in this block and must not be sent.</p></div>
+    <p class="invis">This collapsed note is long enough to be a passage and must not be sent.</p>
+    <p>Visible lead <span class="gone">plus a concealed recovery code that must not be sent</span> and the rest of the sentence stays.</p>
+  </body></html>`).window.document;
+  const passages = extract(document);
+  const text = joined(passages);
+  assert.equal(text.includes("The council met"), true);
+  assert.equal(text.includes("Visible lead"), true);
+  assert.equal(text.includes("recovery code"), false);
+  assert.equal(text.includes("collapsed note"), false);
+});
+
 test("hidden text and a password field stay on the page", () => {
   const document = new JSDOM(`<!doctype html><body>
     <p>The council met on Tuesday and approved the budget in a short public session.</p>

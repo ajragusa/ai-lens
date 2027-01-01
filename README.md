@@ -100,9 +100,22 @@ never a human score of 0.
 Limits, honestly: ProseGuard-ML is a sub-megabyte statistical engine. It is
 not reliable at sparing every human passage. Short human passages (about 50–70
 words) can still be flagged as AI at high confidence, while longer passages do
-much better. It also missed some AI-written passages that larger detectors
-catch (vendor OOD-2026: ROC-AUC 0.864, TPR@1%FPR 39.3%). Treat the local mode
-as a fast, private first pass — the server modes remain the stronger detectors.
+much better. Treat the local mode as a fast, private first pass — the server
+modes remain the stronger detectors.
+
+A labeled set of original human passages is in
+[fixtures/proseguard/labeled.json](fixtures/proseguard/labeled.json). The
+recorded scores are in
+[fixtures/proseguard/measured.json](fixtures/proseguard/measured.json). Those
+passages were scored with the vendored WASM, genre General, and sensitivity
+Balanced. Three passages under 30 words stayed unmarked. Of 25 scored human
+passages, 11 of 25 had `ai` above 0.50, and 4 of 25 had `ai` at or above 0.70.
+Of 18 scored passages of 30–70 words, 9 had `ai` above 0.50 and 4 had `ai` at
+or above 0.70. Of 7 longer passages, 2 had `ai` above 0.50 and none reached
+0.70. The 56-word council passage already used in the ProseGuard tests scored
+aiPct 91.2 at 89.4% confidence, verdict AI. These counts are this fixture
+set, not a reproduction of a vendor ROC-AUC.
+
 Engine by Ryan Kung / RIST, from [ElderRyan/proseguard](https://huggingface.co/ElderRyan/proseguard); see [NOTICE](NOTICE).
 
 ## Develop
@@ -117,7 +130,7 @@ black scorer
 python -m unittest discover -s scorer/tests
 ```
 
-`npm test` runs `node --test`. The suite covers the score record, passage extraction, the popup request, the page marks, and the trace export. Python in `scorer/` is formatted with Black. [AGENTS.md](AGENTS.md) has the commands.
+`npm test` runs `node --test`. The suite covers the score record, passage extraction, the popup request, the page marks, the trace export, and the ProseGuard labeled-set check. Python in `scorer/` is formatted with Black. [AGENTS.md](AGENTS.md) has the commands.
 
 GitHub Actions on [ajragusa/ai-lense](https://github.com/ajragusa/ai-lense) runs the Node tests, `black --check`, and the Python tests on every pull request and every push to `main`. Pushing a `v*` tag publishes a zip of `manifest.json`, `src/`, `icons/`, `LICENSE`, `NOTICE`, and `proseguard-ML-LICENSE.txt` on that GitHub release. The workflow does not deploy the scorer and does not submit the extension to the Chrome Web Store. The unpacked extension needs Chrome 103 or later.
 

@@ -137,6 +137,8 @@ test("docs tell the truth about short passages and local mode", () => {
   assert.doesNotMatch(readme, /In \*\*Automatic\*\*, once a URL is saved/);
   assert.match(readme, /50–70\s+words/);
   assert.match(readme, /longer passages do\s+much better/);
+  assert.match(readme, /11 of 25/);
+  assert.match(readme, /aiPct 91\.2/);
   assert.match(readme, /ProseGuard \(local\) needs no URL/);
   assert.match(about, /50 to 70 words/);
   assert.match(about, /more prone to false positives/);

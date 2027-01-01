@@ -36,6 +36,50 @@
 
   const BATCH_PASSAGES = 24;
   const BATCH_CHARS = 12000;
+  // Custom Scorer streams a newline every 15s; the deployment guide asks
+  // proxies to wait at least 3 minutes. The client uses that same ceiling.
+  const SCORE_TIMEOUT_MS = 180000;
+
+  function timeoutFor(timeoutMs) {
+    const value = Number(timeoutMs);
+    if (Number.isFinite(value) && value > 0) return value;
+    return SCORE_TIMEOUT_MS;
+  }
+
+  function isAbort(error) {
+    if (!error) return false;
+    const name = error.name || "";
+    return name === "AbortError" || name === "TimeoutError" || error.code === "ABORT_ERR";
+  }
+
+  function unavailableRow(reason) {
+    return reason ? { kind: "unavailable", reason: reason } : { kind: "unavailable" };
+  }
+
+  async function postScore(usedFetch, url, init, timeoutMs) {
+    const controller = new AbortController();
+    const ms = timeoutFor(timeoutMs);
+    let timer = null;
+    const timedOut = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        try {
+          controller.abort();
+        } catch (error) {}
+        const error = new Error("timed out");
+        error.name = "AbortError";
+        reject(error);
+      }, ms);
+    });
+    const run = Promise.resolve()
+      .then(() => usedFetch(url, Object.assign({}, init, { signal: controller.signal })))
+      .then((response) => response.text().then((body) => ({ response: response, body: body })));
+    run.catch(() => {});
+    try {
+      return await Promise.race([run, timedOut]);
+    } finally {
+      if (timer != null) clearTimeout(timer);
+    }
+  }
 
   function targetOf(endpoint) {
     try {
@@ -95,21 +139,18 @@
     return status === 400 || status === 422;
   }
 
-  async function postScore(usedFetch, request, allowChatFallback) {
+  async function postChat(usedFetch, request, allowChatFallback, timeoutMs) {
     const bodies = allowChatFallback ? chatBodies(request.body) : [request.body];
-    let status = 0;
-    let body = "";
+    let posted = null;
     for (let i = 0; i < bodies.length; i++) {
-      const response = await usedFetch(request.url, {
+      posted = await postScore(usedFetch, request.url, {
         method: request.method,
         headers: request.headers,
         body: bodies[i],
-      });
-      status = response.status;
-      body = await response.text();
-      if (!allowChatFallback || !mayRetryChat(status) || i === bodies.length - 1) break;
+      }, timeoutMs);
+      if (!allowChatFallback || !mayRetryChat(posted.response.status) || i === bodies.length - 1) break;
     }
-    return { status: status, body: body };
+    return posted;
   }
 
   function resultKind(results) {
@@ -145,7 +186,7 @@
     return chunks;
   }
 
-  async function scoreBulk(endpoint, token, texts, fetchImpl, model, trace) {
+  async function scoreBulk(endpoint, token, texts, fetchImpl, model, trace, timeoutMs) {
     const { interpretList, buildBulkScoreRequest } = parts();
     const span = childSpan(trace, "http.post", Object.assign({
       passage_count: texts.length,
@@ -160,21 +201,25 @@
       const usedFetch = fetchImpl || fetch;
       const request = buildBulkScoreRequest(endpoint, token, texts, model);
       applyTrace(request.headers, span);
-      const posted = await postScore(usedFetch, request, true);
-      const interpreted = interpretList(posted.status, posted.body, texts.length);
+      const posted = await postChat(usedFetch, request, true, timeoutMs);
+      const interpreted = interpretList(posted.response.status, posted.body, texts.length);
       if (!interpreted) {
-        endChild(trace, span, { "http.status_code": posted.status, result: "fallback" });
+        endChild(trace, span, { "http.status_code": posted.response.status, result: "fallback" });
         return null;
       }
-      endChild(trace, span, { "http.status_code": posted.status, result: resultKind(interpreted) });
+      endChild(trace, span, { "http.status_code": posted.response.status, result: resultKind(interpreted) });
       return interpreted;
     } catch (error) {
+      if (isAbort(error)) {
+        endChild(trace, span, { result: "unavailable" });
+        return texts.map(() => unavailableRow("timed out"));
+      }
       endChild(trace, span, { result: "fallback" });
       return null;
     }
   }
 
-  async function scoreScorerBulk(endpoint, token, texts, fetchImpl, trace) {
+  async function scoreScorerBulk(endpoint, token, texts, fetchImpl, trace, timeoutMs) {
     const { interpretList, buildScorerBulkRequest } = parts();
     const span = childSpan(trace, "http.post", Object.assign({
       passage_count: texts.length,
@@ -189,26 +234,29 @@
       const usedFetch = fetchImpl || fetch;
       const request = buildScorerBulkRequest(endpoint, token, texts);
       applyTrace(request.headers, span);
-      const response = await usedFetch(request.url, {
+      const posted = await postScore(usedFetch, request.url, {
         method: request.method,
         headers: request.headers,
         body: request.body,
-      });
-      const body = await response.text();
-      const interpreted = interpretList(response.status, body, texts.length);
+      }, timeoutMs);
+      const interpreted = interpretList(posted.response.status, posted.body, texts.length);
       if (!interpreted) {
-        endChild(trace, span, { "http.status_code": response.status, result: "fallback" });
+        endChild(trace, span, { "http.status_code": posted.response.status, result: "fallback" });
         return null;
       }
-      endChild(trace, span, { "http.status_code": response.status, result: resultKind(interpreted) });
+      endChild(trace, span, { "http.status_code": posted.response.status, result: resultKind(interpreted) });
       return interpreted;
     } catch (error) {
+      if (isAbort(error)) {
+        endChild(trace, span, { result: "unavailable" });
+        return texts.map(() => unavailableRow("timed out"));
+      }
       endChild(trace, span, { result: "fallback" });
       return null;
     }
   }
 
-  async function scoreText(endpoint, token, text, fetchImpl, model, mode, trace, pgOptions) {
+  async function scoreText(endpoint, token, text, fetchImpl, model, mode, trace, pgOptions, timeoutMs) {
     if (mode === "proseguard") {
       const local = pgLocal();
       const span = childSpan(trace, "proseguard.analyze", {
@@ -240,17 +288,17 @@
     try {
       const request = buildScoreRequest(endpoint, token, text, model, mode);
       applyTrace(request.headers, span);
-      const posted = await postScore(usedFetch, request, mode !== "scorer");
-      const result = interpret(posted.status, posted.body);
-      endChild(trace, span, { "http.status_code": posted.status, result: result.kind || "unavailable" });
+      const posted = await postChat(usedFetch, request, mode !== "scorer", timeoutMs);
+      const result = interpret(posted.response.status, posted.body);
+      endChild(trace, span, { "http.status_code": posted.response.status, result: result.kind || "unavailable" });
       return result;
     } catch (error) {
       endChild(trace, span, { result: "unavailable" });
-      return { kind: "unavailable" };
+      return unavailableRow(isAbort(error) ? "timed out" : undefined);
     }
   }
 
-  async function scoreTexts(endpoint, token, texts, fetchImpl, model, mode, trace, pgOptions) {
+  async function scoreTexts(endpoint, token, texts, fetchImpl, model, mode, trace, pgOptions, timeoutMs) {
     const list = Array.isArray(texts) ? texts : [];
     if (mode === "proseguard") {
       const results = [];
@@ -261,31 +309,31 @@
     }
     if (mode === "scorer") {
       if (list.length === 0) return [];
-      const bulk = await scoreScorerBulk(endpoint, token, list, fetchImpl, trace);
+      const bulk = await scoreScorerBulk(endpoint, token, list, fetchImpl, trace, timeoutMs);
       if (bulk) return bulk;
       const results = [];
       for (const text of list) {
-        results.push(await scoreText(endpoint, token, text, fetchImpl, model, mode, trace));
+        results.push(await scoreText(endpoint, token, text, fetchImpl, model, mode, trace, null, timeoutMs));
       }
       return results;
     }
     const results = [];
     for (const chunk of chunksOf(list)) {
       if (chunk.length === 1) {
-        results.push(await scoreText(endpoint, token, chunk[0], fetchImpl, model, mode, trace));
+        results.push(await scoreText(endpoint, token, chunk[0], fetchImpl, model, mode, trace, null, timeoutMs));
         continue;
       }
-      const bulk = await scoreBulk(endpoint, token, chunk, fetchImpl, model, trace);
+      const bulk = await scoreBulk(endpoint, token, chunk, fetchImpl, model, trace, timeoutMs);
       if (bulk) {
         results.push(...bulk);
         continue;
       }
       for (const text of chunk) {
-        results.push(await scoreText(endpoint, token, text, fetchImpl, model, mode, trace));
+        results.push(await scoreText(endpoint, token, text, fetchImpl, model, mode, trace, null, timeoutMs));
       }
     }
     return results;
   }
 
-  return { scoreText: scoreText, scoreTexts: scoreTexts };
+  return { scoreText: scoreText, scoreTexts: scoreTexts, SCORE_TIMEOUT_MS: SCORE_TIMEOUT_MS };
 });

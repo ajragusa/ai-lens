@@ -11,54 +11,71 @@
   const SKIP = "nav, header, footer, aside, pre, code, script, style, noscript, button, textarea, input, select, [contenteditable='true'], .reflist, .refbegin, .navbox, .vertical-navbox, #toc, .mw-editsection, table, [role='navigation'], [role='banner'], [role='contentinfo'], [role='button']";
   const BLOCK = "p, blockquote, li, div";
 
-  function shown(node) {
-    if (!node || node.nodeType !== 1) return false;
-    if (node.hidden) return false;
-    const view = node.ownerDocument && node.ownerDocument.defaultView;
-    if (!view || typeof view.getComputedStyle !== "function") return true;
-    let style = null;
-    try {
-      style = view.getComputedStyle(node);
-    } catch (error) {
-      return true;
-    }
-    if (!style) return true;
-    if (style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse") return false;
-    return true;
-  }
-
-  function clean(node) {
-    const clone = node.cloneNode(true);
-    const live = [node].concat([...node.querySelectorAll("*")]);
-    const copied = [clone].concat([...clone.querySelectorAll("*")]);
-    for (let index = copied.length - 1; index >= 1; index -= 1) {
-      if (!shown(live[index]) || copied[index].matches(SKIP)) copied[index].remove();
-    }
-    return clone.textContent.replace(/\s+/g, " ").trim();
-  }
-
-  function blocks(container) {
-    const passages = [];
-    function visit(node) {
-      if (!node || node.nodeType !== 1) return false;
-      if (node.id === "ai-lens-overlay" || node.id === "ai-lens-badge") return false;
-      if (node.matches(SKIP) || !shown(node)) return false;
-      let childHit = false;
-      for (const child of node.children) {
-        if (visit(child)) childHit = true;
-      }
-      if (childHit) return true;
-      if (!node.matches(BLOCK)) return false;
-      const text = clean(node);
-      if (text.length < 40) return false;
-      passages.push({ id: "block-" + passages.length, text: text, node: node });
-      return true;
-    }
-    visit(container);
-    return passages;
-  }
-
   function collect(document) {
+    const visible = new WeakMap();
+
+    function shown(node) {
+      if (!node || node.nodeType !== 1) return false;
+      if (visible.has(node)) return visible.get(node);
+      let on = true;
+      if (node.hidden) on = false;
+      else {
+        const view = node.ownerDocument && node.ownerDocument.defaultView;
+        if (view && typeof view.getComputedStyle === "function") {
+          let style = null;
+          try {
+            style = view.getComputedStyle(node);
+          } catch (error) {
+            style = null;
+          }
+          if (style && (style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse")) {
+            on = false;
+          }
+        }
+      }
+      visible.set(node, on);
+      return on;
+    }
+
+    function clean(node) {
+      const parts = [];
+      function walk(current, root) {
+        const type = current.nodeType;
+        if (type === 3) {
+          parts.push(current.nodeValue);
+          return;
+        }
+        if (type !== 1) return;
+        if (!root && (current.matches(SKIP) || !shown(current))) return;
+        for (let child = current.firstChild; child; child = child.nextSibling) {
+          walk(child, false);
+        }
+      }
+      walk(node, true);
+      return parts.join("").replace(/\s+/g, " ").trim();
+    }
+
+    function blocks(container) {
+      const passages = [];
+      function visit(node) {
+        if (!node || node.nodeType !== 1) return false;
+        if (node.id === "ai-lens-overlay" || node.id === "ai-lens-badge") return false;
+        if (node.matches(SKIP) || !shown(node)) return false;
+        let childHit = false;
+        for (const child of node.children) {
+          if (visit(child)) childHit = true;
+        }
+        if (childHit) return true;
+        if (!node.matches(BLOCK)) return false;
+        const text = clean(node);
+        if (text.length < 40) return false;
+        passages.push({ id: "block-" + passages.length, text: text, node: node });
+        return true;
+      }
+      visit(container);
+      return passages;
+    }
+
     const tweets = [...document.querySelectorAll('[data-testid="tweetText"]')];
     if (tweets.length > 0) {
       const passages = [];

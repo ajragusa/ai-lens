@@ -1,0 +1,210 @@
+{
+  "description": "Original human passages for a ProseGuard-ML false-positive check. Not scraped from a live page. No AI-labeled passages: this set measures false positives only.",
+  "genreCode": 0,
+  "sensitivityCode": 1,
+  "minWords": 30,
+  "passages": [
+    {
+      "id": "floor-tweet",
+      "label": "human",
+      "band": "under-30",
+      "words": 13,
+      "text": "The committee met on Tuesday and approved the budget without a recorded vote.",
+      "note": "Existing timeline fixture sentence. Under the 30-word floor."
+    },
+    {
+      "id": "floor-short",
+      "label": "human",
+      "band": "under-30",
+      "words": 15,
+      "text": "Please send the revised draft before noon so I can print copies for the meeting.",
+      "note": "Short workplace note. Under the 30-word floor."
+    },
+    {
+      "id": "floor-29",
+      "label": "human",
+      "band": "under-30",
+      "words": 27,
+      "text": "I walked to the corner store for milk and a loaf of bread. The clerk smiled, handed me the bag, and I walked home before the rain.",
+      "note": "Just under the 30-word floor."
+    },
+    {
+      "id": "human-kettle",
+      "label": "human",
+      "band": "30-49",
+      "words": 34,
+      "text": "The kettle clicked off just as the rain started. I poured two cups and set one by the window for my brother, who was still on the phone with the landlord about the leak."
+    },
+    {
+      "id": "human-news-short",
+      "label": "human",
+      "band": "30-49",
+      "words": 33,
+      "text": "A water main broke on Oak Street before dawn. Crews shut the valves, and two blocks lost pressure until midmorning. The city asked residents to boil tap water until tests came back clean."
+    },
+    {
+      "id": "human-academic-short",
+      "label": "human",
+      "band": "30-49",
+      "words": 39,
+      "text": "This note records a small classroom exercise. Students timed how long a paper towel took to soak a measured drop of water. Most trials finished within twelve seconds, and the outliers came from towels that had been folded twice."
+    },
+    {
+      "id": "human-email",
+      "label": "human",
+      "band": "30-49",
+      "words": 42,
+      "text": "Thanks for waiting. I checked the invoice and the extra charge was a duplicate line from last month. I removed it and the new total is on the attached copy. Let me know if the payment page still shows the old amount."
+    },
+    {
+      "id": "human-diary",
+      "label": "human",
+      "band": "30-49",
+      "words": 44,
+      "text": "Woke up late because the heat kicked on and the pipes knocked. Made toast, burned the first slice, ate the second standing at the sink. The bus was early for once. I sat by the window and watched the frost leave the parked cars."
+    },
+    {
+      "id": "human-howto",
+      "label": "human",
+      "band": "30-49",
+      "words": 47,
+      "text": "To reset the router, unplug the power cord and wait thirty seconds. Plug it back in and wait until the light stops blinking. If the light stays amber, hold the reset pin for ten seconds and set the network name again from the card on the bottom."
+    },
+    {
+      "id": "human-chat",
+      "label": "human",
+      "band": "30-49",
+      "words": 42,
+      "text": "Yeah I can come by after work. Did you still want me to bring the extra chairs? I can fit two in the car if I fold the back seat. Text me if the plan changes, I might be stuck until six."
+    },
+    {
+      "id": "human-museum",
+      "label": "human",
+      "band": "50-70",
+      "words": 50,
+      "text": "We left the museum later than planned because the last hall stayed open for a school group. Outside, the street smelled like wet stone and diesel. My sister wanted soup, so we walked two blocks to the place with the steamed windows and waited for a table near the door."
+    },
+    {
+      "id": "human-council",
+      "label": "human",
+      "band": "50-70",
+      "words": 56,
+      "text": "The council met on Tuesday to discuss the budget. Several residents spoke about road repairs and the library hours. After a long debate the council voted to postpone the decision until next week. The mayor said the town would publish the revised proposal on Friday morning. Everyone agreed the meeting had covered more ground than expected.",
+      "knownFalsePositive": true,
+      "note": "Existing ProseGuard test passage. Earlier local run recorded aiPct 91.2; this set counts 56 words."
+    },
+    {
+      "id": "human-photos",
+      "label": "human",
+      "band": "50-70",
+      "words": 58,
+      "text": "I spent the afternoon sorting a box of photographs from the attic. Most of them were birthday cakes and school plays. One showed my grandmother standing in a garden with a watering can, squinting at the camera. I put that one in a frame on the desk and left the rest in the box for another rainy day."
+    },
+    {
+      "id": "human-market",
+      "label": "human",
+      "band": "50-70",
+      "words": 60,
+      "text": "On Saturday morning I took the bus to the market and bought apples, a loaf of bread, and a small jar of honey. The vendor wrapped the bread in paper and asked if I wanted the apples in a bag. I said no, paid, and walked home along the river because the sun was out and the path was dry."
+    },
+    {
+      "id": "human-radio",
+      "label": "human",
+      "band": "50-70",
+      "words": 63,
+      "text": "The old radio on the kitchen shelf still picks up the AM station that reads farm prices after the noon news. My father used to turn the dial with one finger and wait for the weather. I do the same now, even though the forecast is already on my phone, because the crackle and the slow voice feel like the house remembering him."
+    },
+    {
+      "id": "human-dog",
+      "label": "human",
+      "band": "50-70",
+      "words": 60,
+      "text": "The dog waited by the gate every evening until the school bus turned the corner. When the door opened he ran a circle around the yard and then sat, as if the day could start only after that. The children dropped their bags on the porch and he carried one mitten inside, proud of a job nobody had given him."
+    },
+    {
+      "id": "human-formulaic",
+      "label": "human",
+      "band": "50-70",
+      "words": 58,
+      "text": "In today's rapidly evolving digital landscape, it is important to note that effective communication plays a crucial role in fostering collaboration. By leveraging innovative strategies, teams can unlock their full potential and drive meaningful outcomes. Furthermore, a holistic approach ensures that stakeholders remain aligned throughout the process. Ultimately, these practices contribute to sustainable success in a competitive environment.",
+      "note": "Original human-written formulaic prose, labeled human."
+    },
+    {
+      "id": "human-train",
+      "label": "human",
+      "band": "50-70",
+      "words": 69,
+      "text": "The night train was late, and the platform filled with people holding paper cups. A child slept against a suitcase. When the train finally arrived, the conductor walked the length of the cars checking tickets with a flashlight. I found a window seat, put my bag on the rack, and watched the town lights thin out until there was only the dark field and the glass reflecting the aisle."
+    },
+    {
+      "id": "human-council-plus",
+      "label": "human",
+      "band": "50-70",
+      "words": 65,
+      "text": "The council met on Tuesday to discuss the budget. Several residents spoke about road repairs and the library hours. After a long debate the council voted to postpone the decision until next week. The mayor said the town would publish the revised proposal on Friday morning. Everyone agreed the meeting had covered more ground than expected. After the meeting several neighbors lingered on the steps."
+    },
+    {
+      "id": "human-letter",
+      "label": "human",
+      "band": "50-70",
+      "words": 70,
+      "text": "Dear Marta, the keys are under the blue pot by the back door. The cat eats at seven, and she will pretend she has not been fed. Please water the fern on the sill, not the cactus. If a package comes, leave it in the hall closet. I should be home Sunday night. Thank you again for watching the place. Call if the furnace makes that knocking sound. Love, Ben."
+    },
+    {
+      "id": "human-meeting-notes",
+      "label": "human",
+      "band": "50-70",
+      "words": 64,
+      "text": "We agreed to move the launch to the second week of March. Design still owes the empty-state screens, and billing needs a dry run of the invoice email. QA will start on the staging site once those two pieces land. I will send a one-page checklist on Friday. If the vendor misses the certificate renewal, we slip another week and tell customers on Monday."
+    },
+    {
+      "id": "human-recipe",
+      "label": "human",
+      "band": "over-70",
+      "words": 83,
+      "text": "Warm the pan, then add a spoon of oil and the sliced onions. Cook them until they soften and take on a little color. Stir in the garlic for half a minute, then the chopped tomatoes and a pinch of salt. Let the sauce bubble gently while the pasta boils. Save a cup of the cooking water. Toss the pasta in the sauce and loosen it with that water until it coats the noodles. Finish with torn basil and a little grated cheese."
+    },
+    {
+      "id": "human-academic-long",
+      "label": "human",
+      "band": "over-70",
+      "words": 100,
+      "text": "In this study we asked whether a short rest improved recall of a word list. Twenty volunteers read twenty common nouns, waited either thirty seconds or five minutes, and then wrote as many words as they could remember. The longer wait produced slightly lower scores, which is consistent with ordinary forgetting. The sample is small, the setting was a quiet classroom, and we did not control for sleep the night before. Even so, the pattern was stable across two repetitions a week apart. We report the raw counts in the appendix and avoid claiming a general rule from this exercise."
+    },
+    {
+      "id": "human-news-long",
+      "label": "human",
+      "band": "over-70",
+      "words": 109,
+      "text": "City crews reopened the westbound lanes of River Road on Monday after a weekend of patching. The work started Friday night when inspectors found cracks near the bridge joint. Drivers were sent along Mill Street, which added about ten minutes at rush hour. The public works office said the temporary repair should hold through winter, and a fuller rebuild is planned for next summer if the council approves the bid. Nearby shops reported slower mornings, and the bakery on the corner kept a handwritten sign asking customers to use the alley entrance. By Monday afternoon traffic was moving again, though cones stayed in the shoulder while the paint dried."
+    },
+    {
+      "id": "human-garden",
+      "label": "human",
+      "band": "over-70",
+      "words": 119,
+      "text": "The tomato plants finally set fruit after a cold June. I tied the tallest stems to stakes with strips of old sheet, the way my neighbor showed me, and pinched the suckers so the plant would put its strength into the fruit. In the evening I watered at the base, not the leaves, and checked the undersides for hornworms. Two showed up last week, green and fat, and I dropped them in a jar of soapy water. The first ripe tomato was small and still warm from the sun. I ate it standing in the row, salt on my fingers, dirt under my nails, and decided the wait had been worth the cracked soil and the late frost cloth."
+    },
+    {
+      "id": "human-library",
+      "label": "human",
+      "band": "over-70",
+      "words": 131,
+      "text": "The public library keeps a stack of local newspapers on a wooden rack by the stairs. I went there on Thursday to look up a zoning notice and stayed longer than I meant to. The reading room was quiet except for a copier in the hall. An older man turned pages of a gardening magazine and made notes on a yellow pad. I found the notice in a March issue, copied the parcel number, and walked home past the bakery that still writes the daily special on a chalkboard. At the corner I stopped because the light was red and a delivery truck was blocking the crosswalk. None of that is remarkable, but it is the kind of afternoon I remember later, when someone asks what I did with the day."
+    },
+    {
+      "id": "human-fishing",
+      "label": "human",
+      "band": "over-70",
+      "words": 171,
+      "text": "When I was twelve my uncle took me fishing on a lake that sat behind a gravel road two towns over. We left before sunrise with a thermos of coffee and a tin of sandwiches wrapped in wax paper. The boat was aluminum and it rang when the tackle box slid. For the first hour we caught nothing, and he told me about the mill that used to stand where the parking lot is now. Then the line jumped, and I pulled in a small bass that he said we should throw back. We did. On the drive home he stopped for gas and bought two bottles of orange soda. I still have the photograph from that morning: both of us on the dock, squinting, the water flat and gray. Years later I went back alone and the dock was gone. The gravel road was paved. I stood at the new railing and counted the same kind of clouds, and I did not catch anything, and I did not need to."
+    },
+    {
+      "id": "human-hardware",
+      "label": "human",
+      "band": "over-70",
+      "words": 240,
+      "text": "The neighborhood hardware store still sells nails by the pound. I went in yesterday for a hinge pin and came out with sandpaper, a packet of washers, and a conversation I had not planned. The owner, who has run the place since the eighties, asked what the hinge was for. I said a kitchen cabinet that had started to sag. He found the pin in a drawer of unlabeled bags, weighed nothing, and charged me a dollar. Then he asked if I had checked the screws in the other doors, because a sagging hinge is often the second problem, not the first. I had not. We walked through the steps: empty the cabinet, support the door, tighten what is loose, replace what is stripped. He wrote the screw size on a scrap of receipt paper. At the counter a woman was buying a replacement bulb for a porch light, and they talked about the streetlamp the city never fixed. I paid, thanked him, and stood on the sidewalk for a moment because the afternoon had slowed down in a way offices do not allow. Back home I followed the note. The cabinet door closed flush. The other doors needed the same screws. It is a small repair, but the store made it feel like a craft instead of a chore, and that is why I keep going back even when a big-box store is cheaper and closer to the highway."
+    }
+  ]
+}

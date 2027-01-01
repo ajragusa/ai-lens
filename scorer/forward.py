@@ -42,6 +42,14 @@ class ForwardResult:
         self.extra = extra
 
 
+class Prepared:
+    """Tokens or a count from peek, reused by the forward that scores the passage."""
+
+    def __init__(self, count, tokens=None):
+        self.count = count
+        self.tokens = tokens
+
+
 def ai_from_mesmer(probs):
     """1 - p(human). probs is (human, ai, ai_edited) from Mesmer's document head."""
     ai = 1.0 - float(probs[0])
@@ -132,17 +140,21 @@ class LlamaForward:
         return tokens, count
 
     def peek(self, text):
-        """ForwardResult when the passage will not be scored. None when it needs eval."""
-        considered = self._consider(text)
-        if isinstance(considered, ForwardResult):
-            return considered
-        return None
-
-    def eval_passage(self, text):
+        """Skip result, or Prepared tokens the later eval can reuse."""
         considered = self._consider(text)
         if isinstance(considered, ForwardResult):
             return considered
         tokens, count = considered
+        return Prepared(count, tokens)
+
+    def eval_passage(self, text, prepared=None):
+        if isinstance(prepared, Prepared) and prepared.tokens is not None:
+            tokens, count = prepared.tokens, prepared.count
+        else:
+            considered = self._consider(text)
+            if isinstance(considered, ForwardResult):
+                return considered
+            tokens, count = considered
         with self._eval_lock:
             return self._eval_tokens(tokens, count)
 
@@ -166,8 +178,8 @@ class LlamaForward:
             raw = curvature_matrix(logits, labels)
         return ForwardResult(count, raw)
 
-    def run(self, text):
-        pending = self.eval_passage(text)
+    def run(self, text, prepared=None):
+        pending = self.eval_passage(text, prepared)
         if isinstance(pending, ForwardResult):
             return pending
         return self.finish(pending)
@@ -214,15 +226,16 @@ class MesmerForward:
         )
         self.workers = 1
 
-    def run(self, text):
-        return self.run_many([text])[0]
+    def run(self, text, prepared=None):
+        prepared_many = None if prepared is None else [prepared]
+        return self.run_many([text], prepared_many)[0]
 
     def _count(self, text):
         normalized = self._normalize(text)
         return len(self.detector.tok.encode(normalized, add_special_tokens=False).ids)
 
     def peek(self, text):
-        """ForwardResult when the passage will not be scored. None when it needs predict."""
+        """Skip result, or a Prepared count the later predict can reuse."""
         if too_small(text):
             return ForwardResult(token_ceiling(text), 0.0)
         with span("tokenize") as current:
@@ -231,22 +244,35 @@ class MesmerForward:
                 current.set_attribute("token_count", count)
         if count < MIN_SCORE_TOKENS:
             return ForwardResult(count, 0.0)
-        return None
+        return Prepared(count)
 
-    def run_many(self, texts):
-        with span("tokenize", passage_count=len(texts)) as current:
-            counts = []
-            keep = []
-            for index, text in enumerate(texts):
-                if too_small(text):
-                    counts.append(token_ceiling(text))
-                    continue
-                count = self._count(text)
-                counts.append(count)
-                if count >= MIN_SCORE_TOKENS:
-                    keep.append(index)
-            if current is not None and hasattr(current, "set_attribute"):
-                current.set_attribute("token_count", sum(counts))
+    def run_many(self, texts, prepared=None):
+        counts = [None] * len(texts)
+        pending = []
+        for index, text in enumerate(texts):
+            if too_small(text):
+                counts[index] = token_ceiling(text)
+                continue
+            item = None if prepared is None else prepared[index]
+            if isinstance(item, Prepared):
+                counts[index] = item.count
+            else:
+                pending.append(index)
+        if pending or prepared is None:
+            with span("tokenize", passage_count=len(texts)) as current:
+                for index in pending:
+                    counts[index] = self._count(texts[index])
+                if current is not None and hasattr(current, "set_attribute"):
+                    current.set_attribute(
+                        "token_count", sum(count or 0 for count in counts)
+                    )
+        keep = [
+            index
+            for index, count in enumerate(counts)
+            if count is not None
+            and count >= MIN_SCORE_TOKENS
+            and not too_small(texts[index])
+        ]
         scored = [None] * len(texts)
         if keep:
             with span("predict", passage_count=len(keep)):
@@ -287,7 +313,7 @@ class ForwardPool:
         self.model_name = self._members[0].model_name
         self.overlap = True
 
-    def _skip(self, text):
+    def _inspect(self, text):
         if too_small(text):
             return ForwardResult(token_ceiling(text), 0.0)
         peek = getattr(self._members[0], "peek", None)
@@ -296,24 +322,29 @@ class ForwardPool:
         result = peek(text)
         if isinstance(result, ForwardResult) and result.token_count < MIN_SCORE_TOKENS:
             return result
-        return None
+        return result
 
     def peek(self, text):
-        skipped = self._skip(text)
-        if skipped is not None:
-            return skipped
-        return None
+        return self._inspect(text)
 
-    def run(self, text):
-        skipped = self._skip(text)
-        if skipped is not None:
-            return skipped
+    def run(self, text, prepared=None):
+        if prepared is None:
+            seen = self._inspect(text)
+            if isinstance(seen, ForwardResult) and seen.token_count < MIN_SCORE_TOKENS:
+                return seen
+            if isinstance(seen, Prepared):
+                prepared = seen
         with span("worker.wait"):
             forward = self._idle.get()
         try:
             if not hasattr(forward, "eval_passage"):
-                return forward.run(text)
-            pending = forward.eval_passage(text)
+                if prepared is None:
+                    return forward.run(text)
+                return forward.run(text, prepared)
+            if prepared is None:
+                pending = forward.eval_passage(text)
+            else:
+                pending = forward.eval_passage(text, prepared)
         finally:
             self._idle.put(forward)
         if isinstance(pending, ForwardResult):
