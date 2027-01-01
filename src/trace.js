@@ -139,9 +139,25 @@
     };
   }
 
-  function collectorUrl(endpoint) {
+  function allowedCollector(endpoint) {
     const raw = String(endpoint || "").trim();
-    if (!/^https?:\/\//i.test(raw)) return "";
+    if (!raw) return "";
+    let parsed;
+    try {
+      parsed = new URL(raw);
+    } catch (error) {
+      return "";
+    }
+    if (parsed.protocol === "https:") return raw;
+    if (parsed.protocol !== "http:") return "";
+    const host = String(parsed.hostname || "").replace(/^\[|\]$/g, "").toLowerCase();
+    if (host === "localhost" || host === "127.0.0.1") return raw;
+    return "";
+  }
+
+  function collectorUrl(endpoint) {
+    const raw = allowedCollector(endpoint);
+    if (!raw) return "";
     const base = raw.replace(/\/+$/, "");
     if (base.endsWith("/v1/traces")) return base;
     return base + "/v1/traces";

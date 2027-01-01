@@ -44,7 +44,7 @@ test("proseguard mode needs no endpoint and clamps its presets", () => {
   assert.equal(autoEnabled({ mode: "proseguard", scanMode: "automatic" }), true);
   assert.equal(autoEnabled({ mode: "proseguard", scanMode: "manual" }), false);
   assert.match(PG_HELP, /locally/);
-  assert.match(PG_HELP, /timing spans only, no passage text/);
+  assert.match(PG_HELP, /timing spans and the score host, no passage text/);
   assert.match(PG_HELP, /Short passages are more prone to false positives/);
   // Existing modes keep their endpoint requirement.
   assert.equal(autoEnabled({ mode: "llm", llmEndpoint: "", scanMode: "automatic" }), false);
@@ -194,7 +194,8 @@ test("switching to proseguard and back keeps the LLM settings", () => {
   const dom = popupDom();
   const document = dom.window.document;
   bindPopup(document, memoryChrome(stored));
-  document.getElementById("endpoint").value = "http://llm.example/v1/chat/completions";
+  chooseRadio(document, dom.window, "mode", "llm");
+  document.getElementById("endpoint").value = "https://llm.example/v1/chat/completions";
   document.getElementById("model").value = "local-model";
   document.getElementById("token").value = "llm-token";
 
@@ -206,18 +207,18 @@ test("switching to proseguard and back keeps the LLM settings", () => {
   chooseRadio(document, dom.window, "scan", "automatic");
   // The mode switch captured the LLM fields before switching; the scan
   // toggle in proseguard mode must not overwrite them with blanks.
-  assert.equal(stored.llmEndpoint, "http://llm.example/v1/chat/completions");
+  assert.equal(stored.llmEndpoint, "https://llm.example/v1/chat/completions");
   assert.equal(stored.llmModel, "local-model");
   assert.equal(stored.llmToken, "llm-token");
 
   chooseRadio(document, dom.window, "mode", "llm");
-  assert.equal(document.getElementById("endpoint").value, "http://llm.example/v1/chat/completions");
+  assert.equal(document.getElementById("endpoint").value, "https://llm.example/v1/chat/completions");
   assert.equal(document.getElementById("model").value, "local-model");
   assert.equal(document.getElementById("token").value, "llm-token");
 
   // And a later capture in LLM mode persists them again.
   chooseRadio(document, dom.window, "scan", "manual");
-  assert.equal(stored.llmEndpoint, "http://llm.example/v1/chat/completions");
+  assert.equal(stored.llmEndpoint, "https://llm.example/v1/chat/completions");
   assert.equal(stored.llmModel, "local-model");
   assert.equal(stored.llmToken, "llm-token");
 });

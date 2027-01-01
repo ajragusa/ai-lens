@@ -16,20 +16,20 @@ The extension is loaded unpacked. It is not a Chrome Web Store listing. It needs
 2. Turn on Developer mode.
 3. Choose **Load unpacked** and select this directory.
 4. Open the AI Lens popup.
-5. Choose **Your LLM**, **Custom Scorer**, or **ProseGuard (local)**.
+5. Leave **ProseGuard (local)**, which is the default, or choose **Your LLM** or **Custom Scorer**.
 6. Leave **When to score** on **Manual**, which is the default, and press **Score this page** on an http or https tab. Choose **Automatic** only when a visible page should be scored on its own. **Off** sends nothing.
 
-Permissions in `manifest.json` are `storage`, `activeTab`, and `scripting`, plus host access to `http://*/*` and `https://*/*`. The content script is registered for those pages. **Manual** sends a page only when you press **Score this page**. **Automatic** scores a visible page, including passages that show up later. Your LLM and Custom Scorer do that once a URL is saved. ProseGuard (local) needs no URL. **Off** clears the marks and sends nothing. The saved URL and token stay. A tab sends at most 48 passages a minute, and the extension sends at most 120 a minute across every tab. Past that, those passages stay unmarked and the popup reads rate limit.
+Permissions in `manifest.json` are `storage`, `activeTab`, and `scripting`. **Manual** uses `activeTab` and `scripting` to read the open tab after you press **Score this page**. **Automatic** asks for optional host access to `http://*/*` and `https://*/*`, then registers the content script for those pages. A fresh install scores with ProseGuard (local) and no saved URL. Your LLM and Custom Scorer send passage text once a URL is saved. A remote score URL or collector URL must be `https://`. `http://` is allowed only for `localhost` or `127.0.0.1`. **Off** clears the marks and sends nothing. The saved URL and token stay. A tab sends at most 48 passages a minute, and the extension sends at most 120 a minute across every tab. Past that, those passages stay unmarked and the popup reads rate limit.
 
 ## Privacy
 
-In **Your LLM** and **Custom Scorer**, the passage text is sent to the URL you save. **ProseGuard (local)** keeps passage text in the browser. The token goes out only as an `Authorization: Bearer` header, and only for a mode that uses one. The page does not receive the token. The score request is sent by the extension service worker, so it does not appear in the page's network panel. On `chrome://extensions`, open the AI Lens service worker and use that network panel.
+AI Lens reads the visible text of the page you score. In **Your LLM** and **Custom Scorer**, that passage text is sent to the URL you save. **ProseGuard (local)** keeps passage text in the browser. The token goes out only as an `Authorization: Bearer` header, and only for a mode that uses one. The page does not receive the token. The score request is sent by the extension service worker, so it does not appear in the page's network panel. On `chrome://extensions`, open the AI Lens service worker and use that network panel.
 
-**Trace collector** sits under **Advanced**. Leave it empty and the extension exports nothing. When it is set, a scan exports timing spans only, with no passage text. Details are in [SECURITY.md](SECURITY.md).
+**Trace collector** sits under **Advanced**. Leave it empty and the extension exports nothing. When it is set, a scan exports timing spans and the score host, with no passage text. Details are in [SECURITY.md](SECURITY.md).
 
 ## What you see
 
-In **Automatic**, a visible page is scanned on its own, including passages that show up later. Your LLM and Custom Scorer start once a URL is saved. ProseGuard (local) needs no URL. Message blocks are collected as well as paragraphs, so a chat is scored in pieces instead of one short line. Each scored passage is highlighted and gets a side chip.
+In **Automatic**, a visible page is read and scanned on its own, including passages that show up later. Your LLM and Custom Scorer start once a URL is saved. ProseGuard (local) needs no URL. Message blocks are collected as well as paragraphs, so a chat is scored in pieces instead of one short line. Each scored passage is highlighted and gets a side chip.
 
 - At 50% and under the chip is green and reads as the human share, so 25% AI is **75% Human**.
 - Above 50% and under 70% it is yellow and reads **AI Assisted**.
@@ -38,7 +38,7 @@ In **Automatic**, a visible page is scanned on its own, including passages that 
 
 A passage with no score stays unmarked. Neighboring passages are still joined toward 160 words, and a block stops around 280, so short text has enough length. A paragraph keeps its own score only when that paragraph is longer than 70 words, the length past the labeled ProseGuard band that is error-prone. A shorter paragraph shares the block score of its length group, even when the model could score the short piece. A scan does not spend the passage budget on a paragraph that cannot keep its own score. A failed score stays unavailable. The corner badge and the toolbar badge use the same words for the length-weighted average of the text that received a score, and only when that is at least half of the collected text. A couple of paragraphs do not set the badge for the rest of the page. When every passage comes back too short to score, the badge stays and reads **not enough to score**. A spinner sits in that corner, and in the popup, until the reply arrives.
 
-**Manual** is the default, so a page is sent only when you press **Score this page**. **Automatic** scores a visible page on its own. A hidden tab waits until you open it. The same passage text is not sent twice. **Off** stops both. **Help** in the popup explains the marks, the three settings, and the three modes.
+**ProseGuard (local)** is the default mode, and **Manual** is the default scan, so a fresh install scores the open page when you press **Score this page** and needs no URL. **Automatic** reads and scores a visible page on its own. A hidden tab waits until you open it. The same passage text is not sent twice. **Off** stops both. **Help** in the popup explains the marks, the three settings, the three modes, page reads, remote sends, Automatic scans, and the optional collector.
 
 An article yields `p`, `blockquote`, `li`, and `div` text of at least 40 characters, and skips nav, code, tables, and reference lists. A page with `data-testid="tweetText"` yields those tweets only. Marks are drawn in a node outside the article.
 
@@ -63,7 +63,7 @@ One scorer process loads one of those three detectors. Restart it to switch. The
 
 ## Your LLM
 
-**Your LLM** is the default. Set the chat-completions URL. Fill in **Model** only when the server requires a name. llama.cpp's server can leave that field empty when one model is loaded. Ollama requires the name you pulled. Any other OpenAI-compatible chat-completions URL uses the same popup fields.
+**Your LLM** is optional. Set the chat-completions URL. A remote URL must be `https://`. `http://` is allowed only for `localhost` or `127.0.0.1`. Fill in **Model** only when the server requires a name. llama.cpp's server can leave that field empty when one model is loaded. Ollama requires the name you pulled. Any other OpenAI-compatible chat-completions URL uses the same popup fields.
 
 A page is one chat completion. The passages go out together, and the reply is `{"scores":[...]}` with one number per passage, in the same order. A page longer than 24 passages or about 12,000 characters is split into a few of those requests. If a bulk reply is not a list of that length, those passages are scored one by one. The body is `messages`, `temperature` 0, `max_tokens` (256 for one passage, 512 for a page), and `response_format` `{ "type": "json_object" }`. `model` is included only when that field is non-empty. If the server answers HTTP 400 or 422, the extension retries without `response_format`, then with only `messages` and `model`.
 
@@ -71,7 +71,7 @@ A direct `{"ai": 0.91}` body still counts, and so do `score` and `probability`. 
 
 ## Custom Scorer
 
-**Custom Scorer** is for a program you run. The score comes from token probabilities or a classifier, which a chat call does not return. Set that program's URL. There is no model field.
+**Custom Scorer** is for a program you run. The score comes from token probabilities or a classifier, which a chat call does not return. Set that program's URL. A remote URL must be `https://`. `http://` is allowed only for `localhost` or `127.0.0.1`. There is no model field.
 
 One passage sends `{ "text": "<passage>" }`. A page sends `{ "texts": ["<passage>", ...] }` and reads a JSON array of the same replies, in the same order. A page longer than 24 passages or about 12,000 characters is split into a few of those requests. If that array is missing, those passages fall back to one passage per request. A timed-out or failed reply stays `unavailable`. The program returns `ai`, `score`, `probability`, or a chat completion whose content is that JSON. `src/score.js` already accepts those replies.
 
