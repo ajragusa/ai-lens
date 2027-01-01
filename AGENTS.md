@@ -9,6 +9,7 @@ AI Lens is a Chrome extension plus an optional Python scorer. **ProseGuard (loca
 - `src/` and `manifest.json` are the unpacked extension. `src/proseguard.js` and `src/proseguard-wasm-loader.js` are the local engine. `proseguard-ML-LICENSE.txt` is that engine's license.
 - `scorer/` is `python -m scorer.server`. It listens on `127.0.0.1:8787` unless `SCORER_HOST` and `SCORER_PORT` say otherwise.
 - `test/` is the Node suite. `scorer/tests/` is the Python suite.
+- `fixtures/proseguard/` is the ProseGuard human set. `fixtures/eval/` reuses it and adds AI-labeled passages. `scripts/eval.js` records detector scores and does not download weights.
 - [README.md](README.md) is the extension guide. [docs/deployment.md](docs/deployment.md) is how each model is deployed.
 - [docs/plan.md](docs/plan.md) is a historical checklist. The running limits are in the deployment guide.
 

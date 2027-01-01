@@ -1,0 +1,161 @@
+{
+  "description": "Two-class labeled set for recording detector scores on this extension. Human passages are reused from fixtures/proseguard/labeled.json and are not rewritten here. AI passages are original machine-style fixture text. Not scraped from a live page. Vendor ROC-AUC figures are not a measurement of this set.",
+  "humanSet": "fixtures/proseguard/labeled.json",
+  "genreCode": 0,
+  "sensitivityCode": 1,
+  "floors": {
+    "proseguardWords": 30,
+    "smaugWords": 50,
+    "scorerTokens": 60
+  },
+  "aiPassages": [
+    {
+      "id": "ai-floor-blurb",
+      "label": "ai",
+      "band": "under-30",
+      "words": 16,
+      "text": "This overview summarizes the key considerations and offers a concise framework for evaluating the requested topic.",
+      "source": "original machine-style fixture",
+      "note": "Machine-style fixture under the 30-word ProseGuard floor."
+    },
+    {
+      "id": "ai-floor-steps",
+      "label": "ai",
+      "band": "under-30",
+      "words": 21,
+      "text": "Begin by identifying the objective, then outline the constraints, and finally select the approach that best aligns with the stated goals.",
+      "source": "original machine-style fixture",
+      "note": "Machine-style fixture under the 30-word ProseGuard floor."
+    },
+    {
+      "id": "ai-floor-close",
+      "label": "ai",
+      "band": "under-30",
+      "words": 19,
+      "text": "In conclusion, a thoughtful and systematic process helps teams remain aligned while they pursue durable outcomes across the organization.",
+      "source": "original machine-style fixture",
+      "note": "Machine-style fixture under the 30-word ProseGuard floor."
+    },
+    {
+      "id": "ai-email",
+      "label": "ai",
+      "band": "30-49",
+      "words": 46,
+      "text": "Thank you for your message. I have reviewed the details you provided and prepared a structured response that addresses each point in turn. Please let me know if you would like me to expand on any of these recommendations or tailor them to a specific audience.",
+      "source": "original machine-style fixture"
+    },
+    {
+      "id": "ai-howto",
+      "label": "ai",
+      "band": "50-70",
+      "words": 52,
+      "text": "To complete this task, start by gathering the required materials and confirming that each prerequisite is in place. Next, follow the sequence of actions in the order listed, checking your work after every major step. If an unexpected result appears, pause, review the previous action, and correct the issue before you continue.",
+      "source": "original machine-style fixture"
+    },
+    {
+      "id": "ai-news",
+      "label": "ai",
+      "band": "50-70",
+      "words": 53,
+      "text": "Officials announced a new initiative aimed at improving local services and increasing public participation. The program will begin next month and includes a series of community meetings, published updates, and a dedicated contact channel. Organizers said the effort is designed to be transparent, measurable, and responsive to resident feedback throughout the first year.",
+      "source": "original machine-style fixture"
+    },
+    {
+      "id": "ai-academic",
+      "label": "ai",
+      "band": "50-70",
+      "words": 55,
+      "text": "This analysis examines the relationship between the stated variables and the observed outcomes. The methodology combines a structured review of the available evidence with a comparative reading of the primary cases. The findings suggest that several interacting factors contribute to the result, and further study would be required before a general conclusion can be drawn.",
+      "source": "original machine-style fixture"
+    },
+    {
+      "id": "ai-marketing",
+      "label": "ai",
+      "band": "50-70",
+      "words": 56,
+      "text": "Discover a smarter way to work. Our platform brings your tools together, streamlines everyday tasks, and helps your team move faster with less friction. From planning to delivery, every feature is designed to save time and keep everyone aligned. Start today and see how a more connected workflow can change the way you get things done.",
+      "source": "original machine-style fixture"
+    },
+    {
+      "id": "ai-essay",
+      "label": "ai",
+      "band": "50-70",
+      "words": 59,
+      "text": "Technology continues to reshape the way people communicate, learn, and solve problems. While these changes create new opportunities, they also raise important questions about attention, privacy, and fairness. A balanced approach recognizes both the benefits and the risks, and it asks communities to decide which uses serve the public good. The conversation is ongoing, and thoughtful participation remains essential.",
+      "source": "original machine-style fixture"
+    },
+    {
+      "id": "ai-summary",
+      "label": "ai",
+      "band": "50-70",
+      "words": 56,
+      "text": "The report highlights three main findings. First, participants valued clear instructions and consistent follow-up. Second, delays were most often caused by missing information rather than by a lack of effort. Third, small process changes produced measurable improvements within a short period. Taken together, these results support a practical plan that emphasizes clarity, accountability, and regular review.",
+      "source": "original machine-style fixture"
+    },
+    {
+      "id": "ai-blog",
+      "label": "ai",
+      "band": "over-70",
+      "words": 76,
+      "text": "If you have ever felt overwhelmed by a long to-do list, you are not alone. Many people start the day with good intentions and then lose momentum as new requests arrive. One useful habit is to choose a single priority, finish it, and only then move to the next item. This simple practice reduces context switching and makes progress easier to see. Over time, that clarity can turn a scattered schedule into a more manageable routine.",
+      "source": "original machine-style fixture"
+    },
+    {
+      "id": "ai-policy",
+      "label": "ai",
+      "band": "over-70",
+      "words": 80,
+      "text": "The proposed policy seeks to establish a consistent process for reviewing requests, documenting decisions, and communicating outcomes. Each request would be logged, assigned to a responsible owner, and tracked until it is closed. Reviewers would use the same criteria, and exceptions would require a written explanation. The goal is to make the process fairer, easier to audit, and more predictable for everyone involved. Implementation would begin with a pilot, followed by a broader rollout if the pilot meets its targets.",
+      "source": "original machine-style fixture"
+    },
+    {
+      "id": "ai-explainer",
+      "label": "ai",
+      "band": "over-70",
+      "words": 100,
+      "text": "A cache stores recently used data so that later requests can be answered more quickly. When a request arrives, the system first checks the cache. If the data is present and still valid, it is returned without repeating the original work. If the data is missing or stale, the system fetches a fresh copy, stores it, and then returns it. This pattern reduces load on slower backends and improves response time for repeated queries. The main design questions are how long an entry should live, how large the cache should be, and what should happen when the cache is full.",
+      "source": "original machine-style fixture"
+    },
+    {
+      "id": "ai-travel",
+      "label": "ai",
+      "band": "over-70",
+      "words": 96,
+      "text": "Planning a trip is easier when the major decisions are made in a deliberate order. Start with the destination and the dates, then compare transportation options and estimate the total cost. Once those pieces are set, look for lodging that fits both the budget and the daily itinerary. Leave some unscheduled time so that delays or unexpected discoveries do not undo the plan. Keep copies of confirmations in one place, and share the itinerary with anyone who needs to know where you will be. A little preparation makes the journey itself more enjoyable and less stressful.",
+      "source": "original machine-style fixture"
+    },
+    {
+      "id": "ai-review",
+      "label": "ai",
+      "band": "over-70",
+      "words": 110,
+      "text": "The workshop offered a useful introduction to the subject and kept the pace manageable for people with different levels of experience. The opening session explained the core ideas in plain language, and the later exercises gave participants a chance to apply those ideas to short examples. The facilitator answered questions clearly and kept the discussion focused. A few sections moved quickly, and additional time for practice would have helped. Overall, the session was well organized, the materials were relevant, and most attendees left with a clearer sense of what to try next. I would recommend it to colleagues who want a practical starting point rather than a deep technical dive.",
+      "source": "original machine-style fixture"
+    },
+    {
+      "id": "ai-reply",
+      "label": "ai",
+      "band": "30-49",
+      "words": 35,
+      "text": "Certainly. Here is a short reply you can send. The meeting can move to Thursday afternoon, and I will circulate a revised agenda before the end of the day so everyone has time to prepare.",
+      "source": "original machine-style fixture"
+    },
+    {
+      "id": "ai-help",
+      "label": "ai",
+      "band": "30-49",
+      "words": 32,
+      "text": "I can help with that. First confirm the deadline, then list the remaining tasks, and finally share a brief status note so the rest of the group knows what is still open.",
+      "source": "original machine-style fixture"
+    },
+    {
+      "id": "ai-next-step",
+      "label": "ai",
+      "band": "30-49",
+      "words": 30,
+      "text": "Based on the information provided, the most practical next step is to collect the missing figures, compare them with last quarter, and present a concise recommendation at the next review.",
+      "source": "original machine-style fixture",
+      "note": "Exactly 30 words, the ProseGuard floor."
+    }
+  ]
+}
