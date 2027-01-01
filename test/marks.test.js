@@ -15,6 +15,9 @@ const {
   expandScores,
   groupsForBlockScore,
   mergeGroupScores,
+  keepsOwnScore,
+  canScoreAlone,
+  SHORT_SCORE_WORDS,
   badgeView,
   freshPassages,
   paintLikely,
@@ -249,7 +252,7 @@ test("five local bodies highlight each score in its band", () => {
 test("short paragraphs are grouped for length, and a scoreable piece keeps its own score", () => {
   const passages = [];
   for (let i = 0; i < 8; i++) {
-    passages.push({ text: ("word" + i + " ").repeat(50).trim() });
+    passages.push({ text: ("word" + i + " ").repeat(90).trim() });
   }
   const groups = scoreGroups(passages);
   const seen = groups.reduce((sum, group) => sum + group.length, 0);
@@ -260,7 +263,11 @@ test("short paragraphs are grouped for length, and a scoreable piece keeps its o
     const words = group.join ? group.reduce((sum, passage) => sum + passage.text.split(/\s+/).length, 0) : 0;
     assert.ok(words >= 150, "group has " + words + " words");
   }
-  const pieceResults = passages.map((_passage, index) => ({ kind: "score", ai: index < 4 ? 0.2 : 0.8 }));
+  assert.equal(SHORT_SCORE_WORDS, 70);
+  assert.equal(keepsOwnScore(passages[0]), true);
+  assert.equal(canScoreAlone({ text: ("word ").repeat(30).trim() }), true);
+  assert.equal(canScoreAlone({ text: ("word ").repeat(29).trim() }), false);
+  const pieceResults = passages.map((_passage, index) => ({ kind: "score", ai: index % 2 === 0 ? 0.2 : 0.8 }));
   assert.equal(groupsForBlockScore(groups, pieceResults).length, 0);
   const rows = mergeGroupScores(groups, pieceResults, [], []);
   assert.equal(rows.length, passages.length);
@@ -269,10 +276,36 @@ test("short paragraphs are grouped for length, and a scoreable piece keeps its o
   const mixed = groups.find((group) => group.length > 1);
   assert.ok(mixed);
   const mixedStart = groups.slice(0, groups.indexOf(mixed)).reduce((sum, group) => sum + group.length, 0);
-  assert.notEqual(rows[mixedStart].ai, rows[mixedStart + mixed.length - 1].ai);
+  assert.notEqual(rows[mixedStart].ai, rows[mixedStart + 1].ai);
   const share = pageShare(passages, rows);
   assert.ok(share.percent != null);
   assert.equal(share.scoredCount, passages.length);
+});
+
+test("a short piece does not keep an error-prone score when the group is long enough", () => {
+  const passages = [];
+  for (let i = 0; i < 8; i++) {
+    passages.push({ text: ("word" + i + " ").repeat(50).trim() });
+  }
+  const groups = scoreGroups(passages);
+  assert.equal(keepsOwnScore(passages[0]), false);
+  const pieceResults = passages.map(() => ({ kind: "score", ai: 0.91, confidence: 0.89, verdict: "AI" }));
+  const needed = groupsForBlockScore(groups, pieceResults);
+  assert.equal(needed.length, groups.length);
+  const blockResults = needed.map((_item, index) => ({ kind: "score", ai: index === 0 ? 0.19 : 0.22 }));
+  const rows = mergeGroupScores(groups, pieceResults, needed, blockResults);
+  assert.equal(rows.length, passages.length);
+  assert.equal(rows[0].ai, 0.19);
+  assert.equal(rows[0].ai > 0.5, false);
+  assert.equal(rows[rows.length - 1].ai, blockResults[blockResults.length - 1].ai);
+  const lone = [{ text: ("council ").repeat(56).trim() }];
+  const loneGroups = scoreGroups(lone);
+  const lonePieces = [{ kind: "score", ai: 0.912 }];
+  assert.equal(groupsForBlockScore(loneGroups, lonePieces).length, 0);
+  const loneRows = mergeGroupScores(loneGroups, lonePieces, [], []);
+  assert.equal(loneRows[0].kind, "reason");
+  assert.equal(loneRows[0].reason, "not enough to score");
+  assert.equal(Object.hasOwn(loneRows[0], "ai"), false);
 });
 
 test("a group still shares one score when every member is too short to score alone", () => {
@@ -304,17 +337,43 @@ test("a failed piece stays unavailable and does not become a human score of 0", 
   pieceResults[start] = { kind: "unavailable", reason: "http 500" };
   pieceResults[start + 1] = { kind: "reason", reason: "not enough to score" };
   const needed = groupsForBlockScore(groups, pieceResults);
-  assert.equal(needed.length, 1);
-  const rows = mergeGroupScores(groups, pieceResults, needed, [{ kind: "score", ai: 0.7 }]);
+  assert.equal(needed.length, groups.length);
+  const blockIndex = needed.findIndex((item) => item.index === groups.indexOf(group));
+  const blockResults = needed.map((_item, index) => (
+    index === blockIndex ? { kind: "score", ai: 0.7 } : { kind: "score", ai: 0.3 }
+  ));
+  const rows = mergeGroupScores(groups, pieceResults, needed, blockResults);
   assert.equal(rows[start].kind, "unavailable");
   assert.equal(Object.hasOwn(rows[start], "ai"), false);
   assert.equal(rows[start + 1].ai, 0.7);
-  assert.equal(rows[start + 2].ai, 0.4);
-  const failedBlock = mergeGroupScores(groups, pieceResults, needed, [{ kind: "unavailable", reason: "http 500" }]);
+  assert.equal(rows[start + 2].ai, 0.7);
+  const failedResults = needed.map((_item, index) => (
+    index === blockIndex ? { kind: "unavailable", reason: "http 500" } : { kind: "score", ai: 0.3 }
+  ));
+  const failedBlock = mergeGroupScores(groups, pieceResults, needed, failedResults);
   assert.equal(failedBlock[start].kind, "unavailable");
   assert.equal(failedBlock[start + 1].kind, "unavailable");
   assert.equal(Object.hasOwn(failedBlock[start + 1], "ai"), false);
-  assert.equal(failedBlock[start + 2].ai, 0.4);
+  assert.equal(failedBlock[start + 2].kind, "unavailable");
+  assert.equal(Object.hasOwn(failedBlock[start + 2], "ai"), false);
+});
+
+test("a failed reliable piece stays unavailable and does not become a human score of 0", () => {
+  const passages = [];
+  for (let i = 0; i < 8; i++) {
+    passages.push({ text: ("word" + i + " ").repeat(90).trim() });
+  }
+  const groups = scoreGroups(passages);
+  const group = groups.find((item) => item.length > 1);
+  const start = groups.slice(0, groups.indexOf(group)).reduce((sum, item) => sum + item.length, 0);
+  const pieceResults = passages.map(() => ({ kind: "score", ai: 0.4 }));
+  pieceResults[start] = { kind: "unavailable", reason: "http 500" };
+  const needed = groupsForBlockScore(groups, pieceResults);
+  assert.equal(needed.length, 0);
+  const rows = mergeGroupScores(groups, pieceResults, [], []);
+  assert.equal(rows[start].kind, "unavailable");
+  assert.equal(Object.hasOwn(rows[start], "ai"), false);
+  assert.equal(rows[start + 1].ai, 0.4);
 });
 
 test("the page badge is the length-weighted average score", () => {
