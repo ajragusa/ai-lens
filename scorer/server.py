@@ -4,6 +4,7 @@ import logging
 import os
 import threading
 import time
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -14,6 +15,9 @@ from scorer.gate import PassGate
 from scorer.spans import mark_error, span
 
 MAX_BODY = 1024 * 1024
+# Recent score and latency samples kept in process. OpenTelemetry still records
+# every observation. This window is only the in-process copy.
+METRICS_SAMPLE_LIMIT = 1024
 # A proxy read timeout is the gap between bytes. A newline this often keeps a
 # 60 second gateway attached for the whole forward. JSON ignores the whitespace.
 KEEPALIVE_INTERVAL = 15
@@ -176,11 +180,12 @@ class NoopTracer:
 
 
 class Metrics:
-    def __init__(self, meter=None):
+    def __init__(self, meter=None, sample_limit=METRICS_SAMPLE_LIMIT):
         self.requests = 0
-        self.scores = []
-        self.e2e_ms = []
-        self.forward_ms = []
+        self.sample_limit = sample_limit
+        self.scores = deque(maxlen=sample_limit)
+        self.e2e_ms = deque(maxlen=sample_limit)
+        self.forward_ms = deque(maxlen=sample_limit)
         self._counter = (
             meter.create_counter("ai_lens_score_requests") if meter else None
         )
