@@ -214,6 +214,27 @@ def post(port, body, token=TOKEN, timeout=5, headers=None):
         return error.code, payload
 
 
+def get(port, path, token=None, timeout=5):
+    request_headers = {}
+    if token is not None:
+        request_headers["Authorization"] = "Bearer " + token
+    request = urllib.request.Request(
+        "http://127.0.0.1:" + str(port) + path,
+        headers=request_headers,
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return response.status, json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        raw = error.read().decode("utf-8")
+        try:
+            payload = json.loads(raw)
+        except json.JSONDecodeError:
+            payload = raw
+        return error.code, payload
+
+
 class CurvatureTests(unittest.TestCase):
     def test_flat_distribution_is_the_cut(self):
         logits = [0.0, 0.0, 0.0, 0.0]
@@ -1401,6 +1422,96 @@ class HttpTests(unittest.TestCase):
         self.assertEqual(status, 401)
         self.assertNotIn("wrong-token", json.dumps(payload))
         self.assertNotIn(PASSAGE, json.dumps(payload))
+
+    def test_query_string_token_does_not_authorize_score(self):
+        data = json.dumps({"text": PASSAGE}).encode("utf-8")
+        request = urllib.request.Request(
+            "http://127.0.0.1:" + str(self.port) + "/score?token=" + TOKEN,
+            data=data,
+            headers={"content-type": "application/json"},
+            method="POST",
+        )
+        with self.assertRaises(urllib.error.HTTPError) as raised:
+            urllib.request.urlopen(request, timeout=5)
+        self.assertEqual(raised.exception.code, 401)
+        payload = json.loads(raised.exception.read().decode("utf-8"))
+        self.assertEqual(payload, {"reason": "unauthorized"})
+        self.assertFalse(self.forward.entered.is_set())
+
+    def test_health_does_not_score_or_need_a_passage(self):
+        status, payload = get(self.port, "/health")
+        self.assertEqual(status, 200)
+        self.assertEqual(payload, {"status": "ok"})
+        self.assertFalse(self.forward.entered.is_set())
+        self.assertEqual(self.app.metrics.requests, 0)
+        status, payload = get(self.port, "/health", token=TOKEN)
+        self.assertEqual(status, 200)
+        self.assertEqual(payload, {"status": "ok"})
+        self.assertFalse(self.forward.entered.is_set())
+        status, payload = get(self.port, "/score")
+        self.assertEqual(status, 404)
+        self.assertEqual(payload, {"reason": "not found"})
+        request = urllib.request.Request(
+            "http://127.0.0.1:" + str(self.port) + "/health",
+            data=b"{}",
+            method="PUT",
+        )
+        with self.assertRaises(urllib.error.HTTPError) as raised:
+            urllib.request.urlopen(request, timeout=5)
+        self.assertEqual(raised.exception.code, 404)
+
+    def test_health_ignores_a_query_token_and_does_not_log_it(self):
+        records = []
+
+        class Capture(logging.Handler):
+            def emit(self, record):
+                records.append(record.getMessage())
+
+        logger = logging.getLogger("ai-lens-scorer")
+        handler = Capture()
+        logger.addHandler(handler)
+        query_token = "UNIQUE_QUERY_TOKEN_SHOULD_NOT_LOG"
+        try:
+            status, payload = get(
+                self.port, "/health?token=" + query_token + "&access_token=" + TOKEN
+            )
+            self.assertEqual(status, 200)
+            self.assertEqual(payload, {"status": "ok"})
+            status, payload = get(self.port, "/health", token=TOKEN)
+            self.assertEqual(status, 200)
+        finally:
+            logger.removeHandler(handler)
+        joined = "\n".join(records)
+        self.assertNotIn(query_token, joined)
+        self.assertNotIn(TOKEN, joined)
+        self.assertFalse(self.forward.entered.is_set())
+
+    def test_health_does_not_wait_on_the_model(self):
+        stop(self.server)
+        self.server = None
+        hold = threading.Event()
+        forward = FixedForward(token_count=200, raw=0.0, hold=hold)
+        app = build_app(forward, TOKEN, "stub.gguf")
+        server = app.serve("127.0.0.1", 0)
+        port = server.server_address[1]
+
+        def call():
+            post(port, {"text": PASSAGE}, timeout=5)
+
+        try:
+            worker = threading.Thread(target=call)
+            worker.start()
+            self.assertTrue(forward.entered.wait(2))
+            started = time.perf_counter()
+            status, payload = get(port, "/health", timeout=1)
+            elapsed = time.perf_counter() - started
+            self.assertEqual(status, 200)
+            self.assertEqual(payload, {"status": "ok"})
+            self.assertLess(elapsed, 0.3)
+        finally:
+            hold.set()
+            worker.join(5)
+            stop(server)
 
     def test_texts_come_back_as_one_array(self):
         self.forward = MapForward()

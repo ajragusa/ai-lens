@@ -482,6 +482,15 @@ def make_handler(app):
             return
 
         def do_GET(self):
+            # Health is a liveness reply. It does not read a passage, check the
+            # bearer token, or run the model. A token in the query string is
+            # ignored. The access log stays off, so that query is not logged.
+            declared = self._declared_length()
+            _drop_unread(self, declared)
+            route = self.path.split("?", 1)[0]
+            if route == "/health":
+                _write(self, 200, {"status": "ok"})
+                return
             self.close_connection = True
             _write(
                 self,
@@ -489,7 +498,15 @@ def make_handler(app):
                 {"reason": "not found"},
             )
 
-        do_PUT = do_DELETE = do_PATCH = do_GET
+        def do_PUT(self):
+            self.close_connection = True
+            _write(
+                self,
+                404,
+                {"reason": "not found"},
+            )
+
+        do_DELETE = do_PATCH = do_PUT
 
         def do_POST(self):
             started = time.perf_counter()
