@@ -105,6 +105,15 @@ test("the manifest allows WASM in the extension worker", () => {
   assert.equal(manifest.background.service_worker, "src/background.js");
   assert.equal(manifest.background.type, undefined);
   assert.match(manifest.description, /locally with ProseGuard/);
+  assert.equal(manifest.version, "0.1.0");
+  assert.equal(manifest.minimum_chrome_version, "103");
+  for (const size of ["16", "32", "48", "128"]) {
+    const icon = manifest.icons[size];
+    assert.equal(icon, "icons/icon" + size + ".png");
+    assert.ok(fs.existsSync(path.join(__dirname, "..", icon)), icon);
+  }
+  assert.equal(manifest.action.default_icon["16"], "icons/icon16.png");
+  assert.equal(manifest.action.default_icon["32"], "icons/icon32.png");
 });
 
 test("the release zip includes the MIT notices", () => {
@@ -114,7 +123,7 @@ test("the release zip includes the MIT notices", () => {
   );
   const pack = workflow.split("\n").find((line) => line.includes("zip -r"));
   assert.ok(pack, "release workflow packs a zip");
-  for (const name of ["manifest.json", "src", "LICENSE", "NOTICE", "proseguard-ML-LICENSE.txt"]) {
+  for (const name of ["manifest.json", "src", "icons", "LICENSE", "NOTICE", "proseguard-ML-LICENSE.txt"]) {
     assert.ok(pack.includes(name), name + " is in the release zip");
   }
 });

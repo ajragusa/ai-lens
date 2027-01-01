@@ -10,7 +10,7 @@ This repository is released under the MIT License. See [LICENSE](LICENSE) and [N
 
 ## Install the extension
 
-The extension is loaded unpacked. It is not a Chrome Web Store listing.
+The extension is loaded unpacked. It is not a Chrome Web Store listing. It needs Chrome 103 or later.
 
 1. Open `chrome://extensions`.
 2. Turn on Developer mode.
@@ -119,7 +119,7 @@ python -m unittest discover -s scorer/tests
 
 `npm test` runs `node --test`. The suite covers the score record, passage extraction, the popup request, the page marks, and the trace export. Python in `scorer/` is formatted with Black. [AGENTS.md](AGENTS.md) has the commands.
 
-GitHub Actions on [ajragusa/ai-lense](https://github.com/ajragusa/ai-lense) runs the Node tests, `black --check`, and the Python tests on every pull request and every push to `main`. Pushing a `v*` tag publishes a zip of `manifest.json`, `src/`, `LICENSE`, `NOTICE`, and `proseguard-ML-LICENSE.txt` on that GitHub release. The workflow does not deploy the scorer and does not submit the extension to the Chrome Web Store.
+GitHub Actions on [ajragusa/ai-lense](https://github.com/ajragusa/ai-lense) runs the Node tests, `black --check`, and the Python tests on every pull request and every push to `main`. Pushing a `v*` tag publishes a zip of `manifest.json`, `src/`, `icons/`, `LICENSE`, `NOTICE`, and `proseguard-ML-LICENSE.txt` on that GitHub release. The workflow does not deploy the scorer and does not submit the extension to the Chrome Web Store. The unpacked extension needs Chrome 103 or later.
 
 `node src/score.js` prints the fixture interpretations. `node src/extract.js fixtures/pages/article.html` prints the passage count and the first passage.
 
