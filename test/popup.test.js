@@ -33,6 +33,9 @@ test("popup request keeps the token out of the body", () => {
   assert.equal(body.model, "local");
   assert.equal(body.messages[1].content, PASSAGE);
   assert.equal(body.messages[0].role, "system");
+  assert.equal(body.temperature, 0);
+  assert.equal(body.max_tokens, 256);
+  assert.deepEqual(body.response_format, { type: "json_object" });
   assert.equal(request.headers.authorization, "Bearer secret-token");
   assert.equal(request.body.includes("secret-token"), false);
   assert.equal(Object.hasOwn(body, "text"), false);
@@ -57,6 +60,9 @@ test("a bulk chat request lists every passage and keeps the token in the header"
   );
   const body = JSON.parse(request.body);
   assert.equal(body.model, "local");
+  assert.equal(body.temperature, 0);
+  assert.equal(body.max_tokens, 512);
+  assert.deepEqual(body.response_format, { type: "json_object" });
   assert.match(body.messages[0].content, /\{"scores":\[/);
   assert.match(body.messages[1].content, /Passage 1:\nFirst passage here\./);
   assert.match(body.messages[1].content, /Passage 2:\nSecond passage here\./);
@@ -74,6 +80,9 @@ test("custom scorer sends one list and keeps the token in the header", () => {
   assert.deepEqual(body, { texts: ["First passage here.", "Second passage here."] });
   assert.equal(Object.hasOwn(body, "messages"), false);
   assert.equal(Object.hasOwn(body, "model"), false);
+  assert.equal(Object.hasOwn(body, "temperature"), false);
+  assert.equal(Object.hasOwn(body, "max_tokens"), false);
+  assert.equal(Object.hasOwn(body, "response_format"), false);
   assert.equal(request.headers.authorization, "Bearer secret-token");
   assert.equal(request.body.includes("secret-token"), false);
 });
@@ -84,6 +93,9 @@ test("custom scorer sends text and keeps the token in the header", () => {
   assert.deepEqual(body, { text: PASSAGE });
   assert.equal(Object.hasOwn(body, "messages"), false);
   assert.equal(Object.hasOwn(body, "model"), false);
+  assert.equal(Object.hasOwn(body, "temperature"), false);
+  assert.equal(Object.hasOwn(body, "max_tokens"), false);
+  assert.equal(Object.hasOwn(body, "response_format"), false);
   assert.equal(request.headers.authorization, "Bearer secret-token");
   assert.equal(request.body.includes("secret-token"), false);
 });
@@ -1080,4 +1092,197 @@ test("worker p95 against a local mock stays under 50 ms in each mode", async () 
   assert.ok(llmP95 < 50, "Your LLM worker p95 " + llmP95.toFixed(3) + " ms");
   assert.ok(scorerP95 < 50, "Custom Scorer worker p95 " + scorerP95.toFixed(3) + " ms");
   server.close();
+});
+
+test("Your LLM retries without response_format when the server rejects it", async () => {
+  const bodies = [];
+  const server = await listen((req, res) => {
+    let raw = "";
+    req.on("data", (chunk) => { raw += chunk; });
+    req.on("end", () => {
+      bodies.push(raw);
+      const parsed = JSON.parse(raw);
+      if (parsed.response_format) {
+        res.writeHead(400, { "content-type": "application/json" });
+        res.end(JSON.stringify({ error: "response_format is not supported" }));
+        return;
+      }
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({
+        choices: [{ message: { content: JSON.stringify({ ai: 0.64 }) } }],
+      }));
+    });
+  });
+  const endpoint = "http://127.0.0.1:" + server.address().port + "/v1/chat/completions";
+  const stored = { mode: "llm", llmEndpoint: endpoint, llmToken: "secret-token", llmModel: "local" };
+  try {
+    const scored = await handleScoreText(PASSAGE, memoryChrome(stored), fetch);
+    assert.equal(bodies.length, 2);
+    const first = JSON.parse(bodies[0]);
+    const second = JSON.parse(bodies[1]);
+    assert.deepEqual(first.response_format, { type: "json_object" });
+    assert.equal(first.temperature, 0);
+    assert.equal(first.max_tokens, 256);
+    assert.equal(Object.hasOwn(second, "response_format"), false);
+    assert.equal(second.temperature, 0);
+    assert.equal(second.max_tokens, 256);
+    assert.equal(scored.result.kind, "score");
+    assert.equal(scored.result.ai, 0.64);
+    assert.equal(bodies.join("").includes("secret-token"), false);
+  } finally {
+    server.close();
+  }
+});
+
+test("Your LLM retries a page without response_format and keeps a bad reply unavailable", async () => {
+  const bodies = [];
+  let mode = "fallback-score";
+  const server = await listen((req, res) => {
+    let raw = "";
+    req.on("data", (chunk) => { raw += chunk; });
+    req.on("end", () => {
+      bodies.push(raw);
+      const parsed = JSON.parse(raw);
+      if (parsed.response_format) {
+        res.writeHead(422, { "content-type": "application/json" });
+        res.end(JSON.stringify({ error: "response_format is not supported" }));
+        return;
+      }
+      res.writeHead(200, { "content-type": "application/json" });
+      if (mode === "fallback-score") {
+        res.end(JSON.stringify({
+          choices: [{ message: { content: JSON.stringify({ scores: [0.2, 0.81] }) } }],
+        }));
+        return;
+      }
+      res.end(JSON.stringify({
+        choices: [{ message: { content: "the first looks human" } }],
+      }));
+    });
+  });
+  const endpoint = "http://127.0.0.1:" + server.address().port + "/v1/chat/completions";
+  const stored = { mode: "llm", llmEndpoint: endpoint, llmToken: "secret-token", llmModel: "local" };
+  try {
+    const scored = await handleScoreTexts(
+      ["First passage here.", "Second passage here."],
+      memoryChrome(stored),
+      fetch
+    );
+    assert.equal(bodies.length, 2);
+    assert.equal(JSON.parse(bodies[0]).max_tokens, 512);
+    assert.deepEqual(JSON.parse(bodies[0]).response_format, { type: "json_object" });
+    assert.equal(Object.hasOwn(JSON.parse(bodies[1]), "response_format"), false);
+    assert.equal(JSON.parse(bodies[1]).temperature, 0);
+    assert.equal(scored.results[0].ai, 0.2);
+    assert.equal(scored.results[1].ai, 0.81);
+
+    mode = "unparsed";
+    bodies.length = 0;
+    const failed = await handleScoreTexts(
+      ["First passage here.", "Second passage here."],
+      memoryChrome(stored),
+      fetch
+    );
+    assert.equal(failed.results[0].kind, "unavailable");
+    assert.equal(failed.results[1].kind, "unavailable");
+    assert.equal(Object.hasOwn(failed.results[0], "ai"), false);
+    assert.equal(Object.hasOwn(failed.results[1], "ai"), false);
+  } finally {
+    server.close();
+  }
+});
+
+test("a chat server that rejects extra fields still scores from messages alone", async () => {
+  const bodies = [];
+  const server = await listen((req, res) => {
+    let raw = "";
+    req.on("data", (chunk) => { raw += chunk; });
+    req.on("end", () => {
+      bodies.push(raw);
+      const parsed = JSON.parse(raw);
+      if (parsed.response_format || parsed.temperature !== undefined || parsed.max_tokens !== undefined) {
+        res.writeHead(400, { "content-type": "application/json" });
+        res.end(JSON.stringify({ error: "unknown field" }));
+        return;
+      }
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({
+        choices: [{ message: { content: JSON.stringify({ ai: 0.33 }) } }],
+      }));
+    });
+  });
+  const endpoint = "http://127.0.0.1:" + server.address().port + "/v1/chat/completions";
+  try {
+    const scored = await handleScoreText(
+      PASSAGE,
+      memoryChrome({ mode: "llm", llmEndpoint: endpoint, llmToken: "", llmModel: "" }),
+      fetch
+    );
+    assert.equal(bodies.length, 3);
+    const last = JSON.parse(bodies[2]);
+    assert.equal(Object.hasOwn(last, "response_format"), false);
+    assert.equal(Object.hasOwn(last, "temperature"), false);
+    assert.equal(Object.hasOwn(last, "max_tokens"), false);
+    assert.equal(Array.isArray(last.messages), true);
+    assert.equal(scored.result.kind, "score");
+    assert.equal(scored.result.ai, 0.33);
+  } finally {
+    server.close();
+  }
+});
+
+test("a chat HTTP 500 stays unavailable and does not retry as a format fallback", async () => {
+  let calls = 0;
+  const server = await listen((req, res) => {
+    req.on("data", () => {});
+    req.on("end", () => {
+      calls += 1;
+      res.writeHead(500, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error: "busy" }));
+    });
+  });
+  const endpoint = "http://127.0.0.1:" + server.address().port + "/v1/chat/completions";
+  try {
+    const scored = await handleScoreText(
+      PASSAGE,
+      memoryChrome({ mode: "llm", llmEndpoint: endpoint, llmToken: "", llmModel: "" }),
+      fetch
+    );
+    assert.equal(calls, 1);
+    assert.equal(scored.result.kind, "unavailable");
+    assert.equal(Object.hasOwn(scored.result, "ai"), false);
+  } finally {
+    server.close();
+  }
+});
+
+test("Custom Scorer still sends one list and does not retry chat fields", async () => {
+  const bodies = [];
+  const server = await listen((req, res) => {
+    let raw = "";
+    req.on("data", (chunk) => { raw += chunk; });
+    req.on("end", () => {
+      bodies.push(raw);
+      res.writeHead(400, { "content-type": "application/json" });
+      res.end(JSON.stringify({ reason: "bad request" }));
+    });
+  });
+  const endpoint = "http://127.0.0.1:" + server.address().port + "/score";
+  const stored = { mode: "scorer", scorerEndpoint: endpoint, scorerToken: "secret-token" };
+  try {
+    const scored = await handleScoreTexts(
+      ["First passage here.", "Second passage here."],
+      memoryChrome(stored),
+      fetch
+    );
+    assert.equal(bodies.length, 3);
+    assert.deepEqual(JSON.parse(bodies[0]), { texts: ["First passage here.", "Second passage here."] });
+    assert.equal(JSON.parse(bodies[1]).text, "First passage here.");
+    assert.equal(JSON.parse(bodies[2]).text, "Second passage here.");
+    assert.equal(scored.results[0].kind, "unavailable");
+    assert.equal(scored.results[1].kind, "unavailable");
+    assert.equal(Object.hasOwn(scored.results[0], "ai"), false);
+  } finally {
+    server.close();
+  }
 });

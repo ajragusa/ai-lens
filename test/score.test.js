@@ -156,3 +156,21 @@ test("a body with only the short-passage reason has no ai", () => {
   assert.equal(failed.kind, "unavailable");
   assert.equal(Object.hasOwn(failed, "ai"), false);
 });
+
+test("a failed or unparsable chat reply stays unavailable", () => {
+  const prose = interpret(200, JSON.stringify({
+    choices: [{ message: { content: "This passage looks human to me." } }],
+  }));
+  assert.equal(prose.kind, "unavailable");
+  assert.equal(prose.reason, "model text was not json");
+  assert.equal(Object.hasOwn(prose, "ai"), false);
+  const empty = interpret(200, JSON.stringify({
+    choices: [{ message: { content: "" } }],
+  }));
+  assert.equal(empty.kind, "unavailable");
+  assert.equal(Object.hasOwn(empty, "ai"), false);
+  const rejected = interpret(400, JSON.stringify({ error: "response_format is not supported" }));
+  assert.equal(rejected.kind, "unavailable");
+  assert.equal(rejected.reason, "http 400");
+  assert.equal(Object.hasOwn(rejected, "ai"), false);
+});

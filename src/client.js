@@ -68,6 +68,50 @@
     if (span && span.traceparent) headers.traceparent = span.traceparent;
   }
 
+  function chatBodies(bodyText) {
+    let payload;
+    try {
+      payload = JSON.parse(bodyText);
+    } catch (error) {
+      return [bodyText];
+    }
+    if (!payload || typeof payload !== "object" || !Array.isArray(payload.messages)) {
+      return [bodyText];
+    }
+    const bodies = [bodyText];
+    if (Object.hasOwn(payload, "response_format")) {
+      const withoutFormat = Object.assign({}, payload);
+      delete withoutFormat.response_format;
+      bodies.push(JSON.stringify(withoutFormat));
+    }
+    const plain = { messages: payload.messages };
+    if (payload.model) plain.model = payload.model;
+    const plainText = JSON.stringify(plain);
+    if (plainText !== bodies[bodies.length - 1]) bodies.push(plainText);
+    return bodies;
+  }
+
+  function mayRetryChat(status) {
+    return status === 400 || status === 422;
+  }
+
+  async function postScore(usedFetch, request, allowChatFallback) {
+    const bodies = allowChatFallback ? chatBodies(request.body) : [request.body];
+    let status = 0;
+    let body = "";
+    for (let i = 0; i < bodies.length; i++) {
+      const response = await usedFetch(request.url, {
+        method: request.method,
+        headers: request.headers,
+        body: bodies[i],
+      });
+      status = response.status;
+      body = await response.text();
+      if (!allowChatFallback || !mayRetryChat(status) || i === bodies.length - 1) break;
+    }
+    return { status: status, body: body };
+  }
+
   function resultKind(results) {
     if (typeof module === "object" && module.exports) {
       try {
@@ -116,18 +160,13 @@
       const usedFetch = fetchImpl || fetch;
       const request = buildBulkScoreRequest(endpoint, token, texts, model);
       applyTrace(request.headers, span);
-      const response = await usedFetch(request.url, {
-        method: request.method,
-        headers: request.headers,
-        body: request.body,
-      });
-      const body = await response.text();
-      const interpreted = interpretList(response.status, body, texts.length);
+      const posted = await postScore(usedFetch, request, true);
+      const interpreted = interpretList(posted.status, posted.body, texts.length);
       if (!interpreted) {
-        endChild(trace, span, { "http.status_code": response.status, result: "fallback" });
+        endChild(trace, span, { "http.status_code": posted.status, result: "fallback" });
         return null;
       }
-      endChild(trace, span, { "http.status_code": response.status, result: resultKind(interpreted) });
+      endChild(trace, span, { "http.status_code": posted.status, result: resultKind(interpreted) });
       return interpreted;
     } catch (error) {
       endChild(trace, span, { result: "fallback" });
@@ -201,14 +240,9 @@
     try {
       const request = buildScoreRequest(endpoint, token, text, model, mode);
       applyTrace(request.headers, span);
-      const response = await usedFetch(request.url, {
-        method: request.method,
-        headers: request.headers,
-        body: request.body,
-      });
-      const body = await response.text();
-      const result = interpret(response.status, body);
-      endChild(trace, span, { "http.status_code": response.status, result: result.kind || "unavailable" });
+      const posted = await postScore(usedFetch, request, mode !== "scorer");
+      const result = interpret(posted.status, posted.body);
+      endChild(trace, span, { "http.status_code": posted.status, result: result.kind || "unavailable" });
       return result;
     } catch (error) {
       endChild(trace, span, { result: "unavailable" });

@@ -65,9 +65,9 @@ One scorer process loads one of those three detectors. Restart it to switch. The
 
 **Your LLM** is the default. Set the chat-completions URL. Fill in **Model** only when the server requires a name. llama.cpp's server can leave that field empty when one model is loaded. Ollama requires the name you pulled. Any other OpenAI-compatible chat-completions URL uses the same popup fields.
 
-A page is one chat completion. The passages go out together, and the reply is `{"scores":[...]}` with one number per passage, in the same order. A page longer than 24 passages or about 12,000 characters is split into a few of those requests. If a bulk reply is not a list of that length, those passages are scored one by one. The body is `messages`. `model` is included only when that field is non-empty.
+A page is one chat completion. The passages go out together, and the reply is `{"scores":[...]}` with one number per passage, in the same order. A page longer than 24 passages or about 12,000 characters is split into a few of those requests. If a bulk reply is not a list of that length, those passages are scored one by one. The body is `messages`, `temperature` 0, `max_tokens` (256 for one passage, 512 for a page), and `response_format` `{ "type": "json_object" }`. `model` is included only when that field is non-empty. If the server answers HTTP 400 or 422, the extension retries without `response_format`, then with only `messages` and `model`.
 
-A direct `{"ai": 0.91}` body still counts, and so do `score` and `probability`. The usual reply is a chat completion whose message content is that JSON. A `<think>` block and a surrounding markdown fence are stripped before the JSON is read. A number outside 0 through 1, a non-JSON body, and any HTTP status outside 2xx stay `unavailable`.
+A direct `{"ai": 0.91}` body still counts, and so do `score` and `probability`. The usual reply is a chat completion whose message content is that JSON. A `<think>` block and a surrounding markdown fence are stripped before the JSON is read. A failed parse, a number outside 0 through 1, a non-JSON body, and any HTTP status outside 2xx stay `unavailable`.
 
 ## Custom Scorer
 

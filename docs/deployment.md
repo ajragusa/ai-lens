@@ -33,7 +33,7 @@ A page scan exports `extract`, `select`, `group`, `score`, and `paint`. The serv
 
 **Your LLM** sends the page to a chat-completions URL. The extension does not load those weights. You run llama.cpp's server, Ollama, or another OpenAI-compatible server, then save its URL in the popup.
 
-The request body is `messages`. A page is one completion whose reply is `{"scores":[<number>, ...]}`, one number per passage, in order. A single passage asks for `{"ai": <number from 0 through 1>}`. `0` is human and `1` is machine-written. `model` is included only when the popup's **Model** field is non-empty. A page longer than 24 passages or about 12,000 characters is split. A reply that is not a list of the right length is scored one passage at a time.
+The request body is `messages`, plus `temperature` 0, `max_tokens` (256 for one passage, 512 for a page), and `response_format` `{ "type": "json_object" }`. A page is one completion whose reply is `{"scores":[<number>, ...]}`, one number per passage, in order. A single passage asks for `{"ai": <number from 0 through 1>}`. `0` is human and `1` is machine-written. `model` is included only when the popup's **Model** field is non-empty. If the server answers HTTP 400 or 422, the extension retries without `response_format`, then with only `messages` and `model`. A page longer than 24 passages or about 12,000 characters is split. A reply that is not a list of the right length is scored one passage at a time. A failed or unparsable reply stays `unavailable`.
 
 This score is whatever the chat model writes. It is not token curvature, and it is not a Mesmer or Smaug label. Use **Custom Scorer** for those.
 

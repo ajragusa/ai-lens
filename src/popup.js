@@ -67,6 +67,17 @@
     return Number.isInteger(number) && number >= 0 && number <= 2 ? number : 1;
   }
 
+  const CHAT_TEMPERATURE = 0;
+  const CHAT_MAX_TOKENS = 256;
+  const CHAT_BULK_MAX_TOKENS = 512;
+
+  function withChatControls(payload, maxTokens) {
+    payload.temperature = CHAT_TEMPERATURE;
+    payload.max_tokens = maxTokens;
+    payload.response_format = { type: "json_object" };
+    return payload;
+  }
+
   function chatPayload(text, model) {
     const payload = {
       messages: [
@@ -79,7 +90,7 @@
       ],
     };
     if (model) payload.model = model;
-    return payload;
+    return withChatControls(payload, CHAT_MAX_TOKENS);
   }
 
   function bulkPayload(texts, model) {
@@ -95,7 +106,7 @@
       ],
     };
     if (model) payload.model = model;
-    return payload;
+    return withChatControls(payload, CHAT_BULK_MAX_TOKENS);
   }
 
   function buildBulkScoreRequest(endpoint, token, texts, model) {
