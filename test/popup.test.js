@@ -854,6 +854,200 @@ test("automatic scanning pauses after a rate limit", async () => {
   assert.equal(sent(), 1);
 });
 
+function automaticScanHarness(options) {
+  const listeners = [];
+  const messages = [];
+  const marks = require("../src/marks.js");
+  const code = fs.readFileSync(path.join(__dirname, "..", "src", "content.js"), "utf8");
+  let now = 1_000_000;
+  const pending = [];
+  let watch = null;
+  const nodes = options.nodes || [{ isConnected: true }];
+  const document = {
+    visibilityState: "visible",
+    addEventListener() {},
+    removeEventListener() {},
+    defaultView: {
+      setTimeout(fn, ms) {
+        pending.push({ fn: fn, at: now + ms });
+        return pending.length;
+      },
+      clearTimeout(id) {
+        if (pending[id - 1]) pending[id - 1].fn = null;
+      },
+    },
+  };
+  const context = {
+    Date: { now() { return now; } },
+    chrome: {
+      runtime: {
+        onMessage: { addListener(fn) { listeners.push(fn); } },
+        sendMessage(message) {
+          messages.push(message);
+          if (message.type === "auto-scan-state") return Promise.resolve({ enabled: true, extension: true });
+          if (message.type === "score-passages") return options.score(message);
+          return Promise.resolve();
+        },
+      },
+    },
+    document: document,
+    AILens: {
+      collect() {
+        return nodes.map((node, index) => ({
+          id: "block-" + index,
+          text: options.texts[index],
+          node: node,
+        }));
+      },
+      freshPassages: marks.freshPassages,
+      paintLikely() {},
+      pageShare() { return { percent: null }; },
+      watchPassages(_document, callback) {
+        watch = callback;
+        return () => { watch = null; };
+      },
+    },
+  };
+  vm.createContext(context);
+  vm.runInContext(code, context);
+  return {
+    listeners: listeners,
+    messages: messages,
+    pending: pending,
+    sent() { return messages.filter((message) => message.type === "score-passages"); },
+    async flush() {
+      await new Promise((resolve) => setImmediate(resolve));
+      await new Promise((resolve) => setImmediate(resolve));
+    },
+    async advance(ms) {
+      now += ms;
+      pending.filter((item) => item.fn && item.at <= now).forEach((item) => item.fn());
+      await this.flush();
+    },
+    kickWatch() {
+      if (watch) watch();
+    },
+  };
+}
+
+const LONG_PASSAGE = "Hello from the article body, long enough to score on its own today.";
+
+test("automatic scanning retries an unavailable passage after the pause", async () => {
+  let calls = 0;
+  const scan = automaticScanHarness({
+    texts: [LONG_PASSAGE],
+    score(message) {
+      calls += 1;
+      if (calls === 1) return Promise.resolve(message.texts.map(() => ({ kind: "unavailable", reason: "http 500" })));
+      return Promise.resolve(message.texts.map(() => ({ kind: "score", ai: 0.2 })));
+    },
+  });
+  await scan.flush();
+  assert.equal(scan.sent().length, 1);
+  assert.equal(scan.pending.length, 1);
+  scan.kickWatch();
+  await scan.flush();
+  assert.equal(scan.sent().length, 1);
+  await scan.advance(15000);
+  assert.equal(scan.sent().length, 2);
+  assert.equal(scan.sent()[1].texts[0], LONG_PASSAGE);
+});
+
+test("automatic scanning retries a failed ProseGuard init after the pause", async () => {
+  const scan = automaticScanHarness({
+    texts: [LONG_PASSAGE],
+    score(message) {
+      return Promise.resolve(message.texts.map(() => ({ kind: "unavailable", reason: "proseguard unavailable" })));
+    },
+  });
+  await scan.flush();
+  assert.equal(scan.sent().length, 1);
+  await scan.advance(15000);
+  assert.equal(scan.sent().length, 2);
+  assert.equal(scan.sent()[1].texts[0], LONG_PASSAGE);
+});
+
+test("automatic scanning pauses after an unavailable result", async () => {
+  const scan = automaticScanHarness({
+    texts: [LONG_PASSAGE],
+    score(message) {
+      return Promise.resolve(message.texts.map(() => ({ kind: "unavailable" })));
+    },
+  });
+  await scan.flush();
+  assert.equal(scan.sent().length, 1);
+  scan.listeners[0]({ type: "auto-scan", enabled: true, extension: true }, {}, () => {});
+  await scan.flush();
+  assert.equal(scan.sent().length, 1);
+});
+
+test("automatic scanning retries a passage whose score request fails", async () => {
+  const scan = automaticScanHarness({
+    texts: [LONG_PASSAGE],
+    score() {
+      return Promise.reject(new Error("Could not establish connection. Receiving end does not exist."));
+    },
+  });
+  await scan.flush();
+  assert.equal(scan.sent().length, 1);
+  await scan.advance(15000);
+  assert.equal(scan.sent().length, 2);
+});
+
+test("automatic scanning does not resend a scored passage", async () => {
+  const scan = automaticScanHarness({
+    texts: [LONG_PASSAGE],
+    score(message) {
+      return Promise.resolve(message.texts.map(() => ({ kind: "score", ai: 0.2 })));
+    },
+  });
+  await scan.flush();
+  assert.equal(scan.sent().length, 1);
+  assert.equal(scan.pending.length, 0);
+  scan.kickWatch();
+  await scan.flush();
+  assert.equal(scan.sent().length, 1);
+});
+
+test("automatic scanning does not retry a passage that is too short to score", async () => {
+  const scan = automaticScanHarness({
+    texts: [LONG_PASSAGE],
+    score(message) {
+      return Promise.resolve(message.texts.map(() => ({ kind: "reason", reason: "not enough to score" })));
+    },
+  });
+  await scan.flush();
+  assert.equal(scan.sent().length, 1);
+  assert.equal(scan.pending.length, 0);
+  scan.kickWatch();
+  await scan.flush();
+  assert.equal(scan.sent().length, 1);
+});
+
+test("automatic scanning retries only the unavailable passage in a mixed batch", async () => {
+  const alpha = "Alpha passage is long enough to score on its own today.";
+  const beta = "Beta passage is long enough to score on its own today.";
+  const scan = automaticScanHarness({
+    texts: [alpha, beta],
+    nodes: [{ isConnected: true }, { isConnected: true }],
+    score(message) {
+      if (scan.sent().length === 1) {
+        return Promise.resolve([
+          { kind: "score", ai: 0.25 },
+          { kind: "unavailable", reason: "http 500" },
+        ]);
+      }
+      return Promise.resolve(message.texts.map(() => ({ kind: "score", ai: 0.3 })));
+    },
+  });
+  await scan.flush();
+  assert.equal(scan.sent().length, 1);
+  assert.deepEqual(scan.sent()[0].texts, [alpha, beta]);
+  await scan.advance(15000);
+  assert.equal(scan.sent().length, 2);
+  assert.deepEqual(scan.sent()[1].texts, [beta]);
+});
+
 test("a handler rejection still answers the page", async () => {
   let listener;
   const chromeApi = {

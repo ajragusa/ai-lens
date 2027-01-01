@@ -82,11 +82,15 @@
     });
   }
 
-  function releaseLimited(passages, results) {
+  function canRetry(row) {
+    return Boolean(row && (row.kind === "unavailable" || row.reason === "rate limit"));
+  }
+
+  function releaseRetryable(passages, results) {
     if (!Array.isArray(results)) return;
     passages.forEach((passage, index) => {
       const row = results[index];
-      if (!passage.node || !row || row.reason !== "rate limit") return;
+      if (!passage.node || !canRetry(row)) return;
       if (seen.get(passage.node) === passage.text) seen.delete(passage.node);
     });
   }
@@ -200,7 +204,7 @@
 
   function describe(passages, results) {
     rememberScores(passages, results);
-    releaseLimited(passages, results);
+    releaseRetryable(passages, results);
     noteLimit(results);
     const share = currentShare();
     const response = { passages: passages.length, percent: share.percent };
@@ -252,9 +256,9 @@
     }, wait);
   }
 
-  function holdForLimit(results) {
+  function holdForRetry(results) {
     if (!Array.isArray(results)) return;
-    if (!results.some((row) => row && row.reason === "rate limit")) return;
+    if (!results.some(canRetry)) return;
     quietUntil = Date.now() + 15000;
     scheduleResume();
   }
@@ -327,12 +331,12 @@
         if (force || armed) {
           paint(batch, rows);
           rememberScores(batch, rows);
-          releaseLimited(batch, rows);
+          releaseRetryable(batch, rows);
           noteLimit(rows);
         }
       } finally {
         if (force || armed) publish();
-        holdForLimit(rows);
+        holdForRetry(rows);
         shipSpans([
           extractRecord,
           selectRecord,
@@ -426,7 +430,7 @@
         try {
           publish();
         } catch (error) {}
-        holdForLimit(rows);
+        holdForRetry(rows);
         shipSpans([
           extractRecord,
           closeSpan(paintSpan, { result: resultKind(rows) }),
