@@ -10,7 +10,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from scorer.curvature import ai_from_raw
 from scorer.forward import MIN_SCORE_TOKENS as SHORT_TOKENS
-from scorer.forward import ContextTooLong, ForwardResult, token_ceiling, too_small
+from scorer.forward import (
+    ContextTooLong,
+    ForwardResult,
+    Prepared,
+    token_ceiling,
+    too_small,
+)
 from scorer.gate import PassGate
 from scorer.spans import mark_error, span
 
@@ -100,26 +106,34 @@ def _from_scored(scored, forward_ms):
     )
 
 
-def _without_model(forward, text):
-    """A result when the passage can be ignored before a model worker is taken."""
+def _inspect(forward, text):
+    """Skip outcome, or the Prepared tokens peek already produced."""
     if too_small(text):
-        return _not_enough(token_ceiling(text))
+        return _not_enough(token_ceiling(text)), None
     peek = getattr(forward, "peek", None)
     if peek is None:
-        return None
+        return None, None
     try:
         result = peek(text)
     except ContextTooLong:
-        return _context_exceeded()
+        return _context_exceeded(), None
     if isinstance(result, ForwardResult) and result.token_count < SHORT_TOKENS:
-        return _not_enough(result.token_count)
-    return None
+        return _not_enough(result.token_count), None
+    if isinstance(result, Prepared):
+        return None, result
+    return None, None
 
 
-def decide(text, forward):
+def _run_forward(forward, text, prepared):
+    if prepared is None:
+        return forward.run(text)
+    return forward.run(text, prepared)
+
+
+def decide(text, forward, prepared=None):
     started = time.perf_counter()
     try:
-        scored = forward.run(text)
+        scored = _run_forward(forward, text, prepared)
     except ContextTooLong:
         return _context_exceeded()
     return _from_scored(scored, (time.perf_counter() - started) * 1000)
@@ -374,11 +388,11 @@ def _passages(body):
     return text
 
 
-def _score_one(app, text, record):
+def _score_one(app, text, record, prepared=None):
     started = time.perf_counter()
     with app.tracer.start_as_current_span("forward") as span:
         try:
-            outcome = decide(text, app.forward)
+            outcome = decide(text, app.forward, prepared)
         except Exception as exc:
             logger.error("forward failed")
             outcome = ScoreOutcome(
@@ -391,11 +405,17 @@ def _score_one(app, text, record):
     return outcome
 
 
-def _score_batch(app, texts):
+def _run_many(forward, texts, prepared):
+    if prepared is None or all(item is None for item in prepared):
+        return forward.run_many(texts)
+    return forward.run_many(texts, prepared)
+
+
+def _score_batch(app, texts, prepared=None):
     started = time.perf_counter()
     with app.tracer.start_as_current_span("forward") as span:
         try:
-            scored = app.forward.run_many(texts)
+            scored = _run_many(app.forward, texts, prepared)
             if len(scored) != len(texts):
                 raise RuntimeError("batch length")
         except Exception as exc:
@@ -418,37 +438,39 @@ def _score_batch(app, texts):
     return outcomes
 
 
-def _score_many(app, texts):
+def _score_many(app, texts, prepared=None):
     if hasattr(app.forward, "run_many"):
-        return _score_batch(app, texts)
+        return _score_batch(app, texts, prepared)
     workers = int(getattr(app.forward, "workers", 1) or 1)
+    jobs = list(zip(texts, prepared if prepared is not None else [None] * len(texts)))
 
-    def run(text):
-        return _score_one(app, text, record=True)
+    def run(job):
+        text, item = job
+        return _score_one(app, text, record=True, prepared=item)
 
     can_overlap = bool(getattr(app.forward, "overlap", False))
     if len(texts) == 1 or (workers <= 1 and not can_overlap):
-        return [run(text) for text in texts]
+        return [run(job) for job in jobs]
     slots = min(len(texts), max(workers, 1) * 2)
     if slots <= 1:
-        return [run(text) for text in texts]
+        return [run(job) for job in jobs]
     try:
         from opentelemetry import context as otel_context
     except ImportError:
         otel_context = None
     parent = otel_context.get_current() if otel_context is not None else None
 
-    def bound(text):
+    def bound(job):
         if otel_context is None:
-            return run(text)
+            return run(job)
         token = otel_context.attach(parent)
         try:
-            return run(text)
+            return run(job)
         finally:
             otel_context.detach(token)
 
     with ThreadPoolExecutor(max_workers=slots) as executor:
-        futures = [executor.submit(bound, text) for text in texts]
+        futures = [executor.submit(bound, job) for job in jobs]
         return [future.result() for future in futures]
 
 
@@ -537,24 +559,29 @@ def make_handler(app):
                     400, {"reason": "bad request"}, "error", None, None, None, None
                 )
             if isinstance(passages, str):
-                early = _without_model(app.forward, passages)
+                early, prepared = _inspect(app.forward, passages)
                 if early is not None:
                     return early
                 return _stream_score(
                     self,
                     lambda: _gated(
-                        app, lambda: _score_one(app, passages, record=False)
+                        app,
+                        lambda: _score_one(
+                            app, passages, record=False, prepared=prepared
+                        ),
                     ),
                 )
             ready = []
             pending_at = []
             pending_texts = []
+            pending_prepared = []
             for index, text in enumerate(passages):
-                outcome = _without_model(app.forward, text)
+                outcome, prepared = _inspect(app.forward, text)
                 ready.append(outcome)
                 if outcome is None:
                     pending_at.append(index)
                     pending_texts.append(text)
+                    pending_prepared.append(prepared)
             if not pending_texts:
                 return _pack_early(app, ready)
 
@@ -563,7 +590,7 @@ def make_handler(app):
                 for outcome in ready:
                     if outcome is not None:
                         _record(app, outcome, started)
-                scored = _score_many(app, pending_texts)
+                scored = _score_many(app, pending_texts, pending_prepared)
                 for index, outcome in zip(pending_at, scored):
                     ready[index] = outcome
                 return ScoreOutcome(
