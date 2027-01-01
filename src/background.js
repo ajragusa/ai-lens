@@ -186,9 +186,91 @@ if (typeof importScripts === "function") {
     return "extension";
   }
 
+  const PAGE_ORIGINS = ["http://*/*", "https://*/*"];
+  const AUTO_SCRIPT_ID = "ai-lens-auto";
+  const CONTENT_FILES = ["src/extract.js", "src/marks.js", "src/trace.js", "src/content.js"];
+  const CONTENT_CSS = ["src/overlay.css"];
+
+  function asPromise(value) {
+    if (value && typeof value.then === "function") return value;
+    return Promise.resolve(value);
+  }
+
+  function hasPageAccess(chromeApi) {
+    return new Promise((resolve) => {
+      if (!chromeApi.permissions || typeof chromeApi.permissions.contains !== "function") {
+        resolve(false);
+        return;
+      }
+      chromeApi.permissions.contains({ origins: PAGE_ORIGINS }, (granted) => resolve(Boolean(granted)));
+    });
+  }
+
+  async function unregisterAuto(chromeApi) {
+    if (!chromeApi.scripting || typeof chromeApi.scripting.unregisterContentScripts !== "function") return;
+    try {
+      await asPromise(chromeApi.scripting.unregisterContentScripts({ ids: [AUTO_SCRIPT_ID] }));
+    } catch (error) {}
+  }
+
+  async function registerAuto(chromeApi) {
+    if (!chromeApi.scripting || typeof chromeApi.scripting.registerContentScripts !== "function") return;
+    await unregisterAuto(chromeApi);
+    await asPromise(chromeApi.scripting.registerContentScripts([{
+      id: AUTO_SCRIPT_ID,
+      matches: PAGE_ORIGINS,
+      js: CONTENT_FILES,
+      css: CONTENT_CSS,
+      runAt: "document_idle",
+    }]));
+  }
+
+  function queryPageTabs(chromeApi) {
+    return new Promise((resolve) => {
+      if (!chromeApi.tabs || typeof chromeApi.tabs.query !== "function") {
+        resolve([]);
+        return;
+      }
+      chromeApi.tabs.query({ url: PAGE_ORIGINS }, (tabs) => resolve(tabs || []));
+    });
+  }
+
+  async function injectOpenTabs(chromeApi) {
+    if (!chromeApi.scripting || typeof chromeApi.scripting.executeScript !== "function") return;
+    const tabs = await queryPageTabs(chromeApi);
+    for (const tab of tabs) {
+      if (!tab || tab.id == null) continue;
+      try {
+        await asPromise(chromeApi.scripting.executeScript({
+          target: { tabId: tab.id },
+          files: CONTENT_FILES,
+        }));
+        if (typeof chromeApi.scripting.insertCSS === "function") {
+          await asPromise(chromeApi.scripting.insertCSS({
+            target: { tabId: tab.id },
+            files: CONTENT_CSS,
+          }));
+        }
+      } catch (error) {}
+    }
+  }
+
+  async function syncPageAccess(chromeApi) {
+    const stored = await readStored(chromeApi);
+    const settings = settingsApi().readSettings(stored);
+    const wantAuto = settings.scanMode === "automatic";
+    const granted = wantAuto ? await hasPageAccess(chromeApi) : false;
+    if (wantAuto && granted) {
+      await registerAuto(chromeApi);
+      await injectOpenTabs(chromeApi);
+      return;
+    }
+    await unregisterAuto(chromeApi);
+  }
+
   function broadcastAuto(chromeApi, state) {
     if (!chromeApi.tabs || !chromeApi.tabs.query) return;
-    chromeApi.tabs.query({ url: ["http://*/*", "https://*/*"] }, (tabs) => {
+    chromeApi.tabs.query({ url: PAGE_ORIGINS }, (tabs) => {
       (tabs || []).forEach((tab) => {
         if (!tab || tab.id === undefined) return;
         chromeApi.tabs.sendMessage(tab.id, {
@@ -315,9 +397,23 @@ if (typeof importScripts === "function") {
         if (area !== "local") return;
         const relevant = Object.keys(changes).some((key) => STORED_KEYS.includes(key));
         if (!relevant) return;
+        syncPageAccess(chromeApi).catch(() => {});
         autoScanState(chromeApi).then((state) => broadcastAuto(chromeApi, state));
       });
     }
+    if (chromeApi.permissions && chromeApi.permissions.onAdded && chromeApi.permissions.onAdded.addListener) {
+      chromeApi.permissions.onAdded.addListener(() => {
+        syncPageAccess(chromeApi).catch(() => {});
+        autoScanState(chromeApi).then((state) => broadcastAuto(chromeApi, state));
+      });
+    }
+    if (chromeApi.permissions && chromeApi.permissions.onRemoved && chromeApi.permissions.onRemoved.addListener) {
+      chromeApi.permissions.onRemoved.addListener(() => {
+        syncPageAccess(chromeApi).catch(() => {});
+        autoScanState(chromeApi).then((state) => broadcastAuto(chromeApi, state));
+      });
+    }
+    syncPageAccess(chromeApi).catch(() => {});
   }
 
   return {
@@ -325,5 +421,6 @@ if (typeof importScripts === "function") {
     handleScoreTexts: handleScoreTexts,
     listen: listen,
     flushTraces: flushTraces,
+    syncPageAccess: syncPageAccess,
   };
 });

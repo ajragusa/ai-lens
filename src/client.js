@@ -23,6 +23,7 @@
         buildScoreRequest: require("./popup.js").buildScoreRequest,
         buildBulkScoreRequest: require("./popup.js").buildBulkScoreRequest,
         buildScorerBulkRequest: require("./popup.js").buildScorerBulkRequest,
+        allowedRemoteUrl: require("./popup.js").allowedRemoteUrl,
       };
     }
     return {
@@ -31,7 +32,16 @@
       buildScoreRequest: globalThis.AILens.buildScoreRequest,
       buildBulkScoreRequest: globalThis.AILens.buildBulkScoreRequest,
       buildScorerBulkRequest: globalThis.AILens.buildScorerBulkRequest,
+      allowedRemoteUrl: globalThis.AILens.allowedRemoteUrl,
     };
+  }
+
+  function usableEndpoint(endpoint) {
+    const text = String(endpoint || "").trim();
+    if (!text) return "";
+    const allowed = parts().allowedRemoteUrl;
+    if (typeof allowed === "function") return allowed(text);
+    return text;
   }
 
   const BATCH_PASSAGES = 24;
@@ -197,6 +207,10 @@
       endChild(trace, span, { result: "no endpoint" });
       return texts.map(() => ({ kind: "unavailable", reason: "no endpoint" }));
     }
+    if (!usableEndpoint(endpoint)) {
+      endChild(trace, span, { result: "refused url" });
+      return texts.map(() => ({ kind: "unavailable", reason: "refused url" }));
+    }
     try {
       const usedFetch = fetchImpl || fetch;
       const request = buildBulkScoreRequest(endpoint, token, texts, model);
@@ -229,6 +243,10 @@
     if (!endpoint) {
       endChild(trace, span, { result: "no endpoint" });
       return texts.map(() => ({ kind: "unavailable", reason: "no endpoint" }));
+    }
+    if (!usableEndpoint(endpoint)) {
+      endChild(trace, span, { result: "refused url" });
+      return texts.map(() => ({ kind: "unavailable", reason: "refused url" }));
     }
     try {
       const usedFetch = fetchImpl || fetch;
@@ -284,6 +302,10 @@
     if (!endpoint) {
       endChild(trace, span, { result: "no endpoint" });
       return { kind: "unavailable", reason: "no endpoint" };
+    }
+    if (!usableEndpoint(endpoint)) {
+      endChild(trace, span, { result: "refused url" });
+      return { kind: "unavailable", reason: "refused url" };
     }
     try {
       const request = buildScoreRequest(endpoint, token, text, model, mode);

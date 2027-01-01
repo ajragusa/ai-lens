@@ -135,7 +135,9 @@ test("manual is the default, and a saved automatic choice stays automatic", () =
   assert.equal(autoEnabled({ scanMode: "automatic", mode: "scorer", scorerEndpoint: "http://127.0.0.1:9/score" }), true);
   assert.match(SCAN_HELP.manual, /Score this page/);
   assert.match(SCAN_HELP.automatic, /48 passages/);
-  assert.match(SCAN_HELP.off, /Nothing is sent/);
+  assert.match(SCAN_HELP.off, /nothing is sent/i);
+  assert.match(SCAN_HELP.manual, /read when you press Score this page/);
+  assert.match(SCAN_HELP.automatic, /access to pages you open/);
 });
 
 function chooseScan(document, window, mode) {
@@ -145,7 +147,7 @@ function chooseScan(document, window, mode) {
 }
 
 test("the scan control stores off, manual, and automatic", () => {
-  const stored = { mode: "llm", llmEndpoint: "http://llm.example/v1/chat/completions" };
+  const stored = { mode: "llm", llmEndpoint: "https://llm.example/v1/chat/completions" };
   const dom = popupDom();
   const document = dom.window.document;
   bindPopup(document, memoryChrome(stored));
@@ -167,7 +169,7 @@ test("the scan control stores off, manual, and automatic", () => {
   assert.equal(stored.autoScan, false);
   assert.equal(stored.enabled, true);
   assert.equal(document.getElementById("score-page").disabled, false);
-  assert.equal(stored.llmEndpoint, "http://llm.example/v1/chat/completions");
+  assert.equal(stored.llmEndpoint, "https://llm.example/v1/chat/completions");
 });
 
 test("a page share sets the toolbar badge for that tab", () => {
@@ -302,6 +304,11 @@ test("the popup explains itself and has no passage box", () => {
   assert.match(about.textContent, /Authorization: Bearer/);
   assert.match(about.textContent, /Custom Scorer/);
   assert.match(about.textContent, /list of passages/);
+  assert.match(about.textContent, /reads the visible text/);
+  assert.match(about.textContent, /send the passage text/);
+  assert.match(about.textContent, /Automatic asks Chrome/);
+  assert.match(about.textContent, /optional trace collector/);
+  assert.match(about.textContent, /https:\/\//);
   assert.match(about.textContent, /Copyright Andrew Ragusa 2027/);
   document.getElementById("about-open").click();
   assert.equal(document.getElementById("panel").hidden, true);
@@ -379,7 +386,8 @@ test("switching modes keeps both URLs", () => {
   const dom = popupDom();
   const document = dom.window.document;
   bindPopup(document, memoryChrome(stored));
-  document.getElementById("endpoint").value = "http://llm.example/v1/chat/completions";
+  chooseMode(document, dom.window, "llm");
+  document.getElementById("endpoint").value = "https://llm.example/v1/chat/completions";
   document.getElementById("model").value = "local-model";
   document.getElementById("token").value = "llm-token";
   assert.equal(document.getElementById("mode-help").textContent, LLM_HELP);
@@ -387,21 +395,21 @@ test("switching modes keeps both URLs", () => {
   chooseMode(document, dom.window, "scorer");
   assert.equal(document.getElementById("model-row").hidden, true);
   assert.equal(document.getElementById("mode-help").textContent, SCORER_HELP);
-  document.getElementById("endpoint").value = "http://scorer.example/score";
+  document.getElementById("endpoint").value = "https://scorer.example/score";
   document.getElementById("token").value = "scorer-token";
 
   chooseMode(document, dom.window, "llm");
-  assert.equal(document.getElementById("endpoint").value, "http://llm.example/v1/chat/completions");
+  assert.equal(document.getElementById("endpoint").value, "https://llm.example/v1/chat/completions");
   assert.equal(document.getElementById("model").value, "local-model");
   assert.equal(document.getElementById("token").value, "llm-token");
   assert.equal(document.getElementById("model-row").hidden, false);
 
   chooseMode(document, dom.window, "scorer");
-  assert.equal(document.getElementById("endpoint").value, "http://scorer.example/score");
+  assert.equal(document.getElementById("endpoint").value, "https://scorer.example/score");
   assert.equal(document.getElementById("token").value, "scorer-token");
-  assert.equal(stored.llmEndpoint, "http://llm.example/v1/chat/completions");
+  assert.equal(stored.llmEndpoint, "https://llm.example/v1/chat/completions");
   assert.equal(stored.llmModel, "local-model");
-  assert.equal(stored.scorerEndpoint, "http://scorer.example/score");
+  assert.equal(stored.scorerEndpoint, "https://scorer.example/score");
   assert.equal(stored.scorerToken, "scorer-token");
 });
 
@@ -410,39 +418,40 @@ test("changing URL, model, and token saves them without scoring the page", () =>
   const dom = popupDom();
   const document = dom.window.document;
   bindPopup(document, memoryChrome(stored));
+  chooseMode(document, dom.window, "llm");
 
-  document.getElementById("endpoint").value = "http://llm.example/v1/chat/completions";
+  document.getElementById("endpoint").value = "https://llm.example/v1/chat/completions";
   document.getElementById("endpoint").dispatchEvent(new dom.window.Event("change"));
   document.getElementById("model").value = "local-model";
   document.getElementById("model").dispatchEvent(new dom.window.Event("change"));
   document.getElementById("token").value = "llm-token";
   document.getElementById("token").dispatchEvent(new dom.window.Event("change"));
 
-  assert.equal(stored.llmEndpoint, "http://llm.example/v1/chat/completions");
+  assert.equal(stored.llmEndpoint, "https://llm.example/v1/chat/completions");
   assert.equal(stored.llmModel, "local-model");
   assert.equal(stored.llmToken, "llm-token");
   assert.equal(stored.mode, "llm");
 
   chooseMode(document, dom.window, "scorer");
-  document.getElementById("endpoint").value = "http://scorer.example/score";
+  document.getElementById("endpoint").value = "https://scorer.example/score";
   document.getElementById("endpoint").dispatchEvent(new dom.window.Event("change"));
   document.getElementById("token").value = "scorer-token";
   document.getElementById("token").dispatchEvent(new dom.window.Event("change"));
 
-  assert.equal(stored.scorerEndpoint, "http://scorer.example/score");
+  assert.equal(stored.scorerEndpoint, "https://scorer.example/score");
   assert.equal(stored.scorerToken, "scorer-token");
-  assert.equal(stored.llmEndpoint, "http://llm.example/v1/chat/completions");
+  assert.equal(stored.llmEndpoint, "https://llm.example/v1/chat/completions");
   assert.equal(stored.llmModel, "local-model");
   assert.equal(stored.llmToken, "llm-token");
 
   const reopened = popupDom();
   bindPopup(reopened.window.document, memoryChrome(stored));
   chooseMode(reopened.window.document, reopened.window, "llm");
-  assert.equal(reopened.window.document.getElementById("endpoint").value, "http://llm.example/v1/chat/completions");
+  assert.equal(reopened.window.document.getElementById("endpoint").value, "https://llm.example/v1/chat/completions");
   assert.equal(reopened.window.document.getElementById("model").value, "local-model");
   assert.equal(reopened.window.document.getElementById("token").value, "llm-token");
   chooseMode(reopened.window.document, reopened.window, "scorer");
-  assert.equal(reopened.window.document.getElementById("endpoint").value, "http://scorer.example/score");
+  assert.equal(reopened.window.document.getElementById("endpoint").value, "https://scorer.example/score");
   assert.equal(reopened.window.document.getElementById("token").value, "scorer-token");
 });
 

@@ -267,12 +267,12 @@
     <fieldset class="modes">
       <legend>Mode</legend>
       <div class="mode-row thirds">
-        <label><input type="radio" name="mode" value="llm" checked><span>Your LLM</span></label>
+        <label><input type="radio" name="mode" value="llm"><span>Your LLM</span></label>
         <label><input type="radio" name="mode" value="scorer"><span>Custom Scorer</span></label>
-        <label><input type="radio" name="mode" value="proseguard"><span>ProseGuard (local)</span></label>
+        <label><input type="radio" name="mode" value="proseguard" checked><span>ProseGuard (local)</span></label>
       </div>
     </fieldset>
-    <div id="endpoint-fields">
+    <div id="endpoint-fields" hidden>
       <label class="field" for="endpoint">URL</label>
       <input id="endpoint" type="url" placeholder="http://127.0.0.1:8080/v1/chat/completions" autocomplete="off">
       <div id="model-row">
@@ -282,7 +282,7 @@
       <label class="field" for="token">Bearer token</label>
       <input id="token" type="password" autocomplete="off" placeholder="Optional">
     </div>
-    <div id="pg-fields" hidden>
+    <div id="pg-fields">
       <label class="field" for="pg-genre">Genre</label>
       <select id="pg-genre">
         <option value="0">General / essays</option>
@@ -301,8 +301,8 @@
       <summary>
         <span class="pref-title">Advanced</span>
       </summary>
-      <p id="mode-help">A page goes out as one chat prompt. The reply is {"scores":[...]}, one number per passage. Use this with llama.cpp, Ollama, or any OpenAI-compatible chat-completions URL.</p>
-      <p id="otel-hint">Trace collector. Optional timing spans. Passage text and the token stay out.</p>
+      <p id="mode-help">Default mode. Reads the page and scores it locally with the bundled ProseGuard-ML WASM engine. No server and no endpoint: passage text never leaves this browser. The optional Advanced trace collector receives timing spans and the score host, no passage text. Short passages are more prone to false positives. Pick a genre preset and sensitivity.</p>
+      <p id="otel-hint">Optional trace collector. When a URL is set, a scan exports timing spans and the score host. Passage text and the token stay out. A remote collector must use https://. http:// is allowed only for localhost or 127.0.0.1.</p>
       <label class="field" for="otel-endpoint">Trace collector</label>
       <input id="otel-endpoint" type="url" placeholder="http://127.0.0.1:4318" autocomplete="off">
       <label class="field" for="otel-headers">Headers</label>
@@ -316,7 +316,7 @@
         <label><input type="radio" name="scan" value="automatic"><span>Automatic</span></label>
       </div>
     </fieldset>
-    <p id="scan-help">Nothing is sent until you press Score this page.</p>
+    <p id="scan-help">The open page is read when you press Score this page. Your LLM and Custom Scorer then send passage text to the saved URL.</p>
     <p id="off-note" hidden>AI Lens is off. Pages stay unmarked until you choose Manual or Automatic.</p>
     <button id="score-page" class="primary" type="button">Score this page</button>
     <p id="result"></p>
@@ -326,7 +326,7 @@
       <button id="about-back" class="text-btn" type="button">Back</button>
       <h2>About</h2>
     </div>
-    <p>AI Lens scores the passages on the page you have open. You point it at a model you run. The number runs from human to machine-written. A failed call stays unmarked. It is never shown as a human score of 0.</p>
+    <p>AI Lens scores the passages on the page you have open. It reads the visible text of that page. ProseGuard (local) is the default and keeps that text in this browser. Your LLM and Custom Scorer send the passage text to the URL you save. A remote score URL or collector URL must use https://. http:// is allowed only for localhost or 127.0.0.1. The number runs from human to machine-written. A failed call stays unmarked. It is never shown as a human score of 0.</p>
     <h3>Reading a mark</h3>
     <ul class="bands">
       <li><i class="swatch green"></i><div><b>75% Human</b><span>50% and under. The chip shows the human share, so 25% AI reads 75% Human.</span></div></li>
@@ -336,16 +336,16 @@
     <p>The corner badge uses the same words for the length-weighted average. A passage with no score stays out of that average and stays unmarked. When the page does not have enough text to score, the badge stays and reads not enough to score.</p>
     <p>A Smaug score names the label and the model's confidence. A human passage reads Human Written 92% confidence. An AI passage reads AI Generated 99% confidence. An assisted passage reads AI Assisted 90% confidence. The badge uses those words when the page leans one way. A mixed page keeps the share, so 25% AI still reads 75% Human.</p>
     <h3>Controls</h3>
-    <p>Manual is the default. Nothing on the page is sent until you press Score this page.</p>
-    <p>Automatic scores a visible page, including passages that show up later. A hidden tab waits until you open it. The same passage text is not sent twice. A tab sends at most 48 passages a minute, and the extension sends at most 120 a minute across every tab. Past that, the extra passages stay unmarked and the page reads rate limit.</p>
-    <p>Off clears the marks and sends nothing. Score this page does nothing while AI Lens is off. The URL and token stay saved.</p>
-    <p>Advanced holds the mode note and the trace collector. The collector is an OpenTelemetry URL, such as http://127.0.0.1:4318. A scan then exports timing spans for the page and the score request. Leave it empty to keep that export off. Collector headers use the form key=value and go only to that URL. Passage text and the token are not included.</p>
+    <p>Manual is the default. Score this page reads the open page after you press it. Manual uses temporary access to that tab. Your LLM and Custom Scorer then send the passage text to the saved URL. ProseGuard (local) scores the text in this browser.</p>
+    <p>Automatic asks Chrome for access to the pages you open. It reads a visible page as you view it, including passages that show up later, and scores that page on its own. A hidden tab waits until you open it. The same passage text is not sent twice. A tab sends at most 48 passages a minute, and the extension sends at most 120 a minute across every tab. Past that, the extra passages stay unmarked and the page reads rate limit.</p>
+    <p>Off clears the marks, reads nothing, and sends nothing. Score this page does nothing while AI Lens is off. The URL and token stay saved.</p>
+    <p>Advanced holds the mode note and the optional trace collector. The collector is an OpenTelemetry URL, such as http://127.0.0.1:4318. When a collector URL is set, a scan exports timing spans for the page and the score request, and those spans can include the score host. Leave it empty to keep that export off. Collector headers use the form key=value and go only to that URL. Passage text and the token are not included. A remote collector URL must use https://. http:// is allowed only for localhost or 127.0.0.1.</p>
     <h3>Your LLM</h3>
-    <p>Set a chat-completions URL. Fill in Model only when the server requires a name. A page goes out as one chat prompt. The reply is {"scores":[...]}, one number per passage, in the same order. Use this with llama.cpp, Ollama, or any OpenAI-compatible URL.</p>
+    <p>Set a chat-completions URL. A remote URL must use https://. http:// is allowed only for localhost or 127.0.0.1. Fill in Model only when the server requires a name. This mode reads the page and sends the passage text to that URL. A page goes out as one chat prompt. The reply is {"scores":[...]}, one number per passage, in the same order. Use this with llama.cpp, Ollama, or any OpenAI-compatible URL.</p>
     <h3>Custom Scorer</h3>
-    <p>Set the URL of a program you run. There is no model field. A page goes out as one list of passages. The reply is an array, one result per passage. A single passage is sent as {"text": "..."} when that array is missing. Use this when the score comes from token probabilities or a classifier, which a chat call does not return.</p>
+    <p>Set the URL of a program you run. A remote URL must use https://. http:// is allowed only for localhost or 127.0.0.1. There is no model field. This mode reads the page and sends the passage text to that URL. A page goes out as one list of passages. The reply is an array, one result per passage. A single passage is sent as {"text": "..."} when that array is missing. Use this when the score comes from token probabilities or a classifier, which a chat call does not return.</p>
     <h3>ProseGuard (local)</h3>
-    <p>No URL or token. Passages are scored in the extension worker by the bundled ProseGuard-ML WebAssembly engine (679 KiB, vendored in src/proseguard-wasm-loader.js) and never leave the browser. (The optional Advanced trace collector still receives timing spans only, as in the other modes.) Genre picks a domain calibration preset; Sensitivity trades false alarms against recall (Stricter catches lightly edited AI drafts). Very short passages (under 30 words) are left unmarked. Short passages that are scored, including ones of about 50 to 70 words, are more prone to false positives at high confidence. Longer passages do better. The engine is a fast first pass, not ground truth: see the project README for its measured limits. Engine by Ryan Kung / RIST, MIT License (proseguard-ML-LICENSE.txt).</p>
+    <p>Default mode. No URL or token. The page is read and passages are scored in the extension worker by the bundled ProseGuard-ML WebAssembly engine (679 KiB, vendored in src/proseguard-wasm-loader.js) and never leave the browser. (The optional Advanced trace collector still receives timing spans and the score host, as in the other modes.) Genre picks a domain calibration preset; Sensitivity trades false alarms against recall (Stricter catches lightly edited AI drafts). Very short passages (under 30 words) are left unmarked. Short passages that are scored, including ones of about 50 to 70 words, are more prone to false positives at high confidence. Longer passages do better. The engine is a fast first pass, not ground truth: see the project README for its measured limits. Engine by Ryan Kung / RIST, MIT License (proseguard-ML-LICENSE.txt).</p>
     <h3>Token</h3>
     <p>The token goes out only as an Authorization: Bearer header. The page does not receive it. Each mode keeps its own URL, model, and token.</p>
     <p>Copyright Andrew Ragusa 2027. MIT License.</p>

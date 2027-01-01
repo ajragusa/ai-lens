@@ -67,6 +67,47 @@
     return Number.isInteger(number) && number >= 0 && number <= 2 ? number : 1;
   }
 
+  const PAGE_ORIGINS = ["http://*/*", "https://*/*"];
+  const AUTO_SCRIPT_ID = "ai-lens-auto";
+
+  function allowedRemoteUrl(raw) {
+    const text = String(raw || "").trim();
+    if (!text) return "";
+    let parsed;
+    try {
+      parsed = new URL(text);
+    } catch (error) {
+      return "";
+    }
+    if (parsed.protocol === "https:") return text;
+    if (parsed.protocol !== "http:") return "";
+    const host = String(parsed.hostname || "").replace(/^\[|\]$/g, "").toLowerCase();
+    if (host === "localhost" || host === "127.0.0.1") return text;
+    return "";
+  }
+
+  function originPattern(url) {
+    const allowed = allowedRemoteUrl(url);
+    if (!allowed) return "";
+    try {
+      const parsed = new URL(allowed);
+      return parsed.protocol + "//" + parsed.hostname + "/*";
+    } catch (error) {
+      return "";
+    }
+  }
+
+  function requestOrigins(chromeApi, origins, callback) {
+    const list = (origins || []).filter(Boolean);
+    if (!chromeApi || !chromeApi.permissions || typeof chromeApi.permissions.request !== "function" || list.length === 0) {
+      if (typeof callback === "function") callback(true);
+      return;
+    }
+    chromeApi.permissions.request({ origins: list }, (granted) => {
+      if (typeof callback === "function") callback(Boolean(granted));
+    });
+  }
+
   const CHAT_TEMPERATURE = 0;
   const CHAT_MAX_TOKENS = 256;
   const CHAT_BULK_MAX_TOKENS = 512;
@@ -171,31 +212,30 @@
     return "manual";
   }
 
+  function modeOf(data) {
+    if (data.mode === LLM || data.mode === SCORER || data.mode === PG) return data.mode;
+    if (data.endpoint || data.token || data.model) return LLM;
+    return PG;
+  }
+
   function readSettings(stored) {
     const data = stored || {};
     const scanMode = scanModeOf(data);
-    const fields = data.mode === LLM || data.mode === SCORER || data.mode === PG
-      ? {
-          mode: data.mode,
-          llmEndpoint: data.llmEndpoint || "",
-          llmModel: data.llmModel || "",
-          llmToken: data.llmToken || "",
-          scorerEndpoint: data.scorerEndpoint || "",
-          scorerToken: data.scorerToken || "",
-        }
-      : {
-          mode: LLM,
-          llmEndpoint: data.endpoint || "",
-          llmModel: data.model || "",
-          llmToken: data.token || "",
-          scorerEndpoint: "",
-          scorerToken: "",
-        };
+    const mode = modeOf(data);
+    const legacy = data.mode !== LLM && data.mode !== SCORER && data.mode !== PG;
+    const fields = {
+      mode: mode,
+      llmEndpoint: allowedRemoteUrl(legacy ? data.endpoint || "" : data.llmEndpoint || ""),
+      llmModel: legacy ? data.model || "" : data.llmModel || "",
+      llmToken: legacy ? data.token || "" : data.llmToken || "",
+      scorerEndpoint: allowedRemoteUrl(legacy ? "" : data.scorerEndpoint || ""),
+      scorerToken: legacy ? "" : data.scorerToken || "",
+    };
     return Object.assign(fields, {
       genreCode: clampGenre(data.pgGenre),
       sensitivityCode: clampSensitivity(data.pgSensitivity),
       scanMode: scanMode,
-      otelEndpoint: data.otelEndpoint || "",
+      otelEndpoint: allowedRemoteUrl(data.otelEndpoint || ""),
       otelHeaders: data.otelHeaders || "",
     });
   }
@@ -204,8 +244,8 @@
     const settings = readSettings(stored);
     if (settings.scanMode !== "automatic") return false;
     if (settings.mode === PG) return true;
-    const endpoint = activeFields(settings).endpoint;
-    return Boolean(String(endpoint || "").trim());
+    const endpoint = allowedRemoteUrl(activeFields(settings).endpoint);
+    return Boolean(endpoint);
   }
 
   function activeFields(settings) {
@@ -223,14 +263,14 @@
     }
     if (settings.mode === SCORER) {
       return Object.assign({
-        endpoint: settings.scorerEndpoint,
+        endpoint: allowedRemoteUrl(settings.scorerEndpoint),
         token: settings.scorerToken,
         model: "",
         mode: SCORER,
       }, pgFields);
     }
     return Object.assign({
-      endpoint: settings.llmEndpoint,
+      endpoint: allowedRemoteUrl(settings.llmEndpoint),
       token: settings.llmToken,
       model: settings.llmModel,
       mode: LLM,
@@ -240,27 +280,27 @@
   function toStored(settings) {
     return {
       mode: settings.mode,
-      llmEndpoint: settings.llmEndpoint,
+      llmEndpoint: allowedRemoteUrl(settings.llmEndpoint),
       llmModel: settings.llmModel,
       llmToken: settings.llmToken,
-      scorerEndpoint: settings.scorerEndpoint,
+      scorerEndpoint: allowedRemoteUrl(settings.scorerEndpoint),
       scorerToken: settings.scorerToken,
       pgGenre: clampGenre(settings.genreCode),
       pgSensitivity: clampSensitivity(settings.sensitivityCode),
       scanMode: settings.scanMode,
       autoScan: settings.scanMode === "automatic",
       enabled: settings.scanMode !== "off",
-      otelEndpoint: settings.otelEndpoint || "",
+      otelEndpoint: allowedRemoteUrl(settings.otelEndpoint || ""),
       otelHeaders: settings.otelHeaders || "",
     };
   }
 
   const LLM_HELP =
-    'A page goes out as one chat prompt. The reply is {"scores":[...]}, one number per passage. Use this with llama.cpp, Ollama, or any OpenAI-compatible chat-completions URL.';
+    'This mode reads the page and sends passage text to the saved URL. A remote URL must be https://. http:// is allowed only for localhost or 127.0.0.1. A page goes out as one chat prompt. The reply is {"scores":[...]}, one number per passage. Use this with llama.cpp, Ollama, or any OpenAI-compatible chat-completions URL.';
   const PG_HELP =
-    "Scored locally with the bundled ProseGuard-ML WASM engine. No server and no endpoint: passage text never leaves this browser. The optional Advanced trace collector receives timing spans only, no passage text. Short passages are more prone to false positives. Pick a genre preset and sensitivity.";
+    "Default mode. Reads the page and scores it locally with the bundled ProseGuard-ML WASM engine. No server and no endpoint: passage text never leaves this browser. The optional Advanced trace collector receives timing spans and the score host, no passage text. Short passages are more prone to false positives. Pick a genre preset and sensitivity.";
   const SCORER_HELP =
-    "A page goes out as one list of passages. The reply is an array, one result per passage, and the passages are scored together.";
+    "This mode reads the page and sends passage text to the saved URL. A remote URL must be https://. http:// is allowed only for localhost or 127.0.0.1. A page goes out as one list of passages. The reply is an array, one result per passage, and the passages are scored together.";
   const PASSAGE_LIMIT = (function () {
     try {
       if (typeof module === "object" && module.exports) return require("./limit.js").TAB_LIMIT;
@@ -269,9 +309,9 @@
     return 48;
   })();
   const SCAN_HELP = {
-    off: "Pages are left alone. Nothing is sent.",
-    manual: "Nothing is sent until you press Score this page.",
-    automatic: "A visible page is scored on its own. This tab sends at most " + PASSAGE_LIMIT + " passages a minute.",
+    off: "Pages are left alone. Nothing is read and nothing is sent.",
+    manual: "The open page is read when you press Score this page. Your LLM and Custom Scorer then send passage text to the saved URL.",
+    automatic: "Chrome asks for access to pages you open. A visible page is read and scored on its own. This tab sends at most " + PASSAGE_LIMIT + " passages a minute.",
   };
   const TAGLINE = {
     off: "Off. Pages are left alone.",
@@ -413,17 +453,30 @@
       if (otelHeadersInput) settings.otelHeaders = otelHeadersInput.value;
     }
 
+    function requestSavedHosts(callback) {
+      const origins = [
+        originPattern(settings.llmEndpoint),
+        originPattern(settings.scorerEndpoint),
+        originPattern(settings.otelEndpoint),
+      ].filter(Boolean);
+      requestOrigins(chromeApi, origins, callback);
+    }
+
     function persist(callback) {
       capture();
       captureTrace();
-      chromeApi.storage.local.set(toStored(settings), callback);
+      chromeApi.storage.local.set(toStored(settings), () => {
+        requestSavedHosts(callback);
+      });
     }
 
     function persistTrace() {
       captureTrace();
       chromeApi.storage.local.set({
-        otelEndpoint: settings.otelEndpoint || "",
+        otelEndpoint: allowedRemoteUrl(settings.otelEndpoint || ""),
         otelHeaders: settings.otelHeaders || "",
+      }, () => {
+        requestOrigins(chromeApi, [originPattern(settings.otelEndpoint)], null);
       });
     }
 
@@ -438,7 +491,9 @@
         capture();
         settings.mode = radio.value === SCORER ? SCORER : radio.value === PG ? PG : LLM;
         paint();
-        chromeApi.storage.local.set(toStored(settings));
+        chromeApi.storage.local.set(toStored(settings), () => {
+          requestSavedHosts(null);
+        });
       });
     });
 
@@ -446,9 +501,19 @@
       radio.addEventListener("change", () => {
         if (!radio.checked) return;
         capture();
-        settings.scanMode = radio.value === "off" || radio.value === "automatic" ? radio.value : "manual";
-        paint();
-        chromeApi.storage.local.set(toStored(settings));
+        const next = radio.value === "off" || radio.value === "automatic" ? radio.value : "manual";
+        const finish = (scanMode) => {
+          settings.scanMode = scanMode;
+          paint();
+          chromeApi.storage.local.set(toStored(settings));
+        };
+        if (next === "automatic") {
+          requestOrigins(chromeApi, PAGE_ORIGINS, (granted) => {
+            finish(granted ? "automatic" : "manual");
+          });
+          return;
+        }
+        finish(next);
       });
     });
 
@@ -512,6 +577,10 @@
     readSettings: readSettings,
     activeFields: activeFields,
     autoEnabled: autoEnabled,
+    allowedRemoteUrl: allowedRemoteUrl,
+    originPattern: originPattern,
+    PAGE_ORIGINS: PAGE_ORIGINS,
+    AUTO_SCRIPT_ID: AUTO_SCRIPT_ID,
     LLM_HELP: LLM_HELP,
     SCORER_HELP: SCORER_HELP,
     PG_HELP: PG_HELP,
