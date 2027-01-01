@@ -288,7 +288,7 @@ SCORER_TOKEN=replace-me MODEL_PATH=/path/to/model.gguf \
 python -m scorer.server
 ```
 
-The exporter is OTLP over HTTP. Each `POST /score` is a server span. It continues an incoming `traceparent`. Child spans are `read`, `gate` (time waiting behind another request), and `forward`. A GGUF forward splits into `tokenize`, `eval`, and `curvature`. A pool adds `worker.wait` for a free model copy. Mesmer adds `tokenize` and `predict`. Smaug adds `predict`. Startup exports `model.load`.
+The exporter is OTLP over HTTP. Each `POST /score` is a server span. It continues an incoming `traceparent`. Child spans are `read`, `gate` (time waiting behind another request), and `forward`. A GGUF forward splits into `tokenize`, `eval`, and `curvature`. Peek tokenizes a passage once and the forward reuses those tokens. A pool adds `worker.wait` for a free model copy. Mesmer adds `tokenize` and `predict`, and peek's count is reused by predict. Smaug adds `predict`. Startup exports `model.load`.
 
 Span attributes are the token count, the result (`score`, `not enough to score`, `unauthorized`, `bulk`, or `error`), the `ai` value, the raw curvature, and the model file name. Metrics are `ai_lens_score_requests`, `ai_lens_score_e2e_ms`, `ai_lens_score_forward_ms`, and `ai_lens_score_ai`.
 

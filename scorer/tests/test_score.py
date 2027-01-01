@@ -414,6 +414,87 @@ class ForwardSpeedTests(unittest.TestCase):
         self.assertAlmostEqual(scored[2].ai, 0.8)
         self.assertAlmostEqual(scored[2].raw, 0.7)
 
+    def test_llama_peek_then_run_tokenizes_once(self):
+        import numpy as np
+
+        class Model:
+            def __init__(self):
+                self.tokenizes = 0
+                self.scores = np.zeros((80, 8), dtype=np.float32)
+
+            def tokenize(self, data, add_bos=True):
+                self.tokenizes += 1
+                return [1] * 80
+
+            def reset(self):
+                return None
+
+            def eval(self, tokens):
+                self.seen = len(tokens)
+
+        forward = self._llama(Model(), n_ctx=2048)
+        text = "a" * 120
+        prepared = forward.peek(text)
+        scored = forward.run(text, prepared)
+        self.assertEqual(forward.llm.tokenizes, 1)
+        self.assertEqual(forward.llm.seen, 80)
+        self.assertEqual(scored.token_count, 80)
+
+    def test_mesmer_peek_then_run_many_encodes_once(self):
+        class Encoding:
+            def __init__(self):
+                self.ids = [0] * 80
+
+        class Detector:
+            def __init__(self):
+                self.encoded = []
+                self.tok = self
+
+            def encode(self, text, add_special_tokens=False):
+                self.encoded.append(text)
+                return Encoding()
+
+            def predict(self, texts):
+                return [[0.2, 0.7, 0.1] for _ in texts]
+
+        forward = MesmerForward.__new__(MesmerForward)
+        forward.detector = Detector()
+        forward._normalize = lambda text: text
+        text = "b" * 140
+        prepared = forward.peek(text)
+        scored = forward.run_many([text], [prepared])
+        self.assertEqual(forward.detector.encoded, [text])
+        self.assertAlmostEqual(scored[0].ai, 0.8)
+
+    def test_pool_reuses_peek_tokens_on_the_idle_copy(self):
+        import numpy as np
+
+        class Model:
+            def __init__(self):
+                self.tokenizes = 0
+                self.scores = np.zeros((80, 8), dtype=np.float32)
+
+            def tokenize(self, data, add_bos=True):
+                self.tokenizes += 1
+                return [1] * 80
+
+            def reset(self):
+                return None
+
+            def eval(self, tokens):
+                return None
+
+        first = self._llama(Model(), n_ctx=2048)
+        second = self._llama(Model(), n_ctx=2048)
+        first.model_name = "stub.gguf"
+        second.model_name = "stub.gguf"
+        pool = ForwardPool([first, second])
+        text = "a" * 120
+        prepared = pool.peek(text)
+        scored = pool.run(text, prepared)
+        self.assertEqual(first.llm.tokenizes + second.llm.tokenizes, 1)
+        self.assertEqual(scored.token_count, 80)
+
     def test_pool_ignores_a_short_passage_while_eval_runs(self):
         class Probe:
             def __init__(self):
@@ -1173,6 +1254,132 @@ class HttpTests(unittest.TestCase):
         finally:
             forward.hold.set()
             worker.join(5)
+            stop(server)
+
+    def test_gguf_http_tokenizes_a_passage_once(self):
+        import numpy as np
+
+        class Model:
+            def __init__(self):
+                self.tokenizes = 0
+                self.evals = 0
+                self.scores = np.zeros((80, 8), dtype=np.float32)
+
+            def tokenize(self, data, add_bos=True):
+                self.tokenizes += 1
+                return [1] * 80
+
+            def reset(self):
+                return None
+
+            def eval(self, tokens):
+                self.evals += 1
+
+        stop(self.server)
+        self.server = None
+        model = Model()
+        forward = LlamaForward.__new__(LlamaForward)
+        forward.llm = model
+        forward.n_ctx = 2048
+        forward.model_name = "stub.gguf"
+        forward.workers = 1
+        forward.overlap = True
+        forward._eval_lock = threading.Lock()
+        forward._tokenize_lock = threading.Lock()
+        app = build_app(forward, TOKEN, "stub.gguf")
+        server = app.serve("127.0.0.1", 0)
+        try:
+            status, payload = post(server.server_address[1], {"text": PASSAGE})
+            self.assertEqual(status, 200)
+            self.assertIn("ai", payload)
+            self.assertEqual(model.tokenizes, 1)
+            self.assertEqual(model.evals, 1)
+            status, payload = post(
+                server.server_address[1], {"texts": [PASSAGE, PASSAGE]}
+            )
+            self.assertEqual(status, 200)
+            self.assertEqual(model.tokenizes, 3)
+            self.assertEqual(model.evals, 3)
+        finally:
+            stop(server)
+
+    def test_gguf_http_failed_score_stays_an_error(self):
+        import numpy as np
+
+        class Model:
+            def __init__(self):
+                self.scores = np.zeros((80, 8), dtype=np.float32)
+
+            def tokenize(self, data, add_bos=True):
+                return [1] * 80
+
+            def reset(self):
+                return None
+
+            def eval(self, tokens):
+                raise RuntimeError("eval")
+
+        stop(self.server)
+        self.server = None
+        forward = LlamaForward.__new__(LlamaForward)
+        forward.llm = Model()
+        forward.n_ctx = 2048
+        forward.model_name = "stub.gguf"
+        forward.workers = 1
+        forward.overlap = True
+        forward._eval_lock = threading.Lock()
+        forward._tokenize_lock = threading.Lock()
+        app = build_app(forward, TOKEN, "stub.gguf")
+        server = app.serve("127.0.0.1", 0)
+        try:
+            status, payload = post(server.server_address[1], {"text": PASSAGE})
+            self.assertEqual(status, 500)
+            self.assertEqual(payload, {"reason": "error"})
+            self.assertNotIn("ai", payload)
+        finally:
+            stop(server)
+
+    def test_mesmer_http_encodes_a_passage_once(self):
+        class Encoding:
+            def __init__(self, text):
+                self.ids = [0] * 80
+
+        class Detector:
+            def __init__(self):
+                self.encoded = []
+                self.predicted = []
+                self.tok = self
+
+            def encode(self, text, add_special_tokens=False):
+                self.encoded.append(text)
+                return Encoding(text)
+
+            def predict(self, texts):
+                self.predicted.extend(texts)
+                return [[0.2, 0.7, 0.1] for _ in texts]
+
+        stop(self.server)
+        self.server = None
+        forward = MesmerForward.__new__(MesmerForward)
+        forward.detector = Detector()
+        forward._normalize = lambda text: text
+        forward.model_name = "mesmer-ai-detector-4b"
+        forward.workers = 1
+        app = build_app(forward, TOKEN, forward.model_name)
+        server = app.serve("127.0.0.1", 0)
+        long = "b" * 140
+        try:
+            status, payload = post(server.server_address[1], {"text": long})
+            self.assertEqual(status, 200)
+            self.assertAlmostEqual(payload["ai"], 0.8)
+            self.assertEqual(forward.detector.encoded, [long])
+            status, payload = post(
+                server.server_address[1], {"texts": [long, "short", long]}
+            )
+            self.assertEqual(status, 200)
+            self.assertEqual(payload[1], {"reason": "not enough to score"})
+            self.assertEqual(forward.detector.encoded, [long, long, long])
+        finally:
             stop(server)
 
     def test_scored_passage_lands_on_the_cut(self):
