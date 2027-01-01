@@ -112,6 +112,47 @@
     if (span && span.traceparent) headers.traceparent = span.traceparent;
   }
 
+  function chatBodies(bodyText) {
+    let payload;
+    try {
+      payload = JSON.parse(bodyText);
+    } catch (error) {
+      return [bodyText];
+    }
+    if (!payload || typeof payload !== "object" || !Array.isArray(payload.messages)) {
+      return [bodyText];
+    }
+    const bodies = [bodyText];
+    if (Object.hasOwn(payload, "response_format")) {
+      const withoutFormat = Object.assign({}, payload);
+      delete withoutFormat.response_format;
+      bodies.push(JSON.stringify(withoutFormat));
+    }
+    const plain = { messages: payload.messages };
+    if (payload.model) plain.model = payload.model;
+    const plainText = JSON.stringify(plain);
+    if (plainText !== bodies[bodies.length - 1]) bodies.push(plainText);
+    return bodies;
+  }
+
+  function mayRetryChat(status) {
+    return status === 400 || status === 422;
+  }
+
+  async function postChat(usedFetch, request, allowChatFallback, timeoutMs) {
+    const bodies = allowChatFallback ? chatBodies(request.body) : [request.body];
+    let posted = null;
+    for (let i = 0; i < bodies.length; i++) {
+      posted = await postScore(usedFetch, request.url, {
+        method: request.method,
+        headers: request.headers,
+        body: bodies[i],
+      }, timeoutMs);
+      if (!allowChatFallback || !mayRetryChat(posted.response.status) || i === bodies.length - 1) break;
+    }
+    return posted;
+  }
+
   function resultKind(results) {
     if (typeof module === "object" && module.exports) {
       try {
@@ -160,11 +201,7 @@
       const usedFetch = fetchImpl || fetch;
       const request = buildBulkScoreRequest(endpoint, token, texts, model);
       applyTrace(request.headers, span);
-      const posted = await postScore(usedFetch, request.url, {
-        method: request.method,
-        headers: request.headers,
-        body: request.body,
-      }, timeoutMs);
+      const posted = await postChat(usedFetch, request, true, timeoutMs);
       const interpreted = interpretList(posted.response.status, posted.body, texts.length);
       if (!interpreted) {
         endChild(trace, span, { "http.status_code": posted.response.status, result: "fallback" });
@@ -251,11 +288,7 @@
     try {
       const request = buildScoreRequest(endpoint, token, text, model, mode);
       applyTrace(request.headers, span);
-      const posted = await postScore(usedFetch, request.url, {
-        method: request.method,
-        headers: request.headers,
-        body: request.body,
-      }, timeoutMs);
+      const posted = await postChat(usedFetch, request, mode !== "scorer", timeoutMs);
       const result = interpret(posted.response.status, posted.body);
       endChild(trace, span, { "http.status_code": posted.response.status, result: result.kind || "unavailable" });
       return result;
