@@ -453,6 +453,9 @@
         chromeApi.storage.local.set(toStored(settings));
       });
     }
+    if (endpointInput) endpointInput.addEventListener("change", () => persist());
+    if (tokenInput) tokenInput.addEventListener("change", () => persist());
+    if (modelInput) modelInput.addEventListener("change", () => persist());
     if (otelEndpointInput) otelEndpointInput.addEventListener("change", persistTrace);
     if (otelHeadersInput) otelHeadersInput.addEventListener("change", persistTrace);
 

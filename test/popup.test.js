@@ -386,6 +386,47 @@ test("switching modes keeps both URLs", () => {
   assert.equal(stored.scorerToken, "scorer-token");
 });
 
+test("changing URL, model, and token saves them without scoring the page", () => {
+  const stored = {};
+  const dom = popupDom();
+  const document = dom.window.document;
+  bindPopup(document, memoryChrome(stored));
+
+  document.getElementById("endpoint").value = "http://llm.example/v1/chat/completions";
+  document.getElementById("endpoint").dispatchEvent(new dom.window.Event("change"));
+  document.getElementById("model").value = "local-model";
+  document.getElementById("model").dispatchEvent(new dom.window.Event("change"));
+  document.getElementById("token").value = "llm-token";
+  document.getElementById("token").dispatchEvent(new dom.window.Event("change"));
+
+  assert.equal(stored.llmEndpoint, "http://llm.example/v1/chat/completions");
+  assert.equal(stored.llmModel, "local-model");
+  assert.equal(stored.llmToken, "llm-token");
+  assert.equal(stored.mode, "llm");
+
+  chooseMode(document, dom.window, "scorer");
+  document.getElementById("endpoint").value = "http://scorer.example/score";
+  document.getElementById("endpoint").dispatchEvent(new dom.window.Event("change"));
+  document.getElementById("token").value = "scorer-token";
+  document.getElementById("token").dispatchEvent(new dom.window.Event("change"));
+
+  assert.equal(stored.scorerEndpoint, "http://scorer.example/score");
+  assert.equal(stored.scorerToken, "scorer-token");
+  assert.equal(stored.llmEndpoint, "http://llm.example/v1/chat/completions");
+  assert.equal(stored.llmModel, "local-model");
+  assert.equal(stored.llmToken, "llm-token");
+
+  const reopened = popupDom();
+  bindPopup(reopened.window.document, memoryChrome(stored));
+  chooseMode(reopened.window.document, reopened.window, "llm");
+  assert.equal(reopened.window.document.getElementById("endpoint").value, "http://llm.example/v1/chat/completions");
+  assert.equal(reopened.window.document.getElementById("model").value, "local-model");
+  assert.equal(reopened.window.document.getElementById("token").value, "llm-token");
+  chooseMode(reopened.window.document, reopened.window, "scorer");
+  assert.equal(reopened.window.document.getElementById("endpoint").value, "http://scorer.example/score");
+  assert.equal(reopened.window.document.getElementById("token").value, "scorer-token");
+});
+
 async function workerP95(stored) {
   await handleScoreText(PASSAGE, memoryChrome(stored), fetch);
   const samples = [];
