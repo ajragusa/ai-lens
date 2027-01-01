@@ -97,7 +97,7 @@ Any server that accepts `POST /v1/chat/completions` with `messages` and returns 
 
 The next three models are this repository's process. Run it from the repository root so `python -m scorer.server` can import the package. Use a current Python 3. The process does not check the version itself. Weights are not in this repository. See [NOTICE](../NOTICE).
 
-`SCORER_TOKEN` is required for all three. An empty token rejects every request with HTTP 401, and the process still listens. `scorer/requirements.txt` is the HTTP server and OpenTelemetry. Install one model runtime after it.
+`SCORER_TOKEN` is required for all three. An empty token rejects every `POST /score` with HTTP 401, and the process still listens. `GET /health` does not take that token. `scorer/requirements.txt` is the HTTP server and OpenTelemetry. Install one model runtime after it.
 
 | Model | Extra requirements | Select it with |
 | --- | --- | --- |
@@ -145,13 +145,22 @@ curl -sS http://127.0.0.1:8787/score \
   -d '{"texts":["<passage>", "<passage>"]}'
 ```
 
-One passage returns one JSON object. A list returns a JSON array of those objects, in the same order. The extension sends a page as one list. A page longer than 24 passages or about 12,000 characters is split into a few of those requests. If the array is missing, those passages are scored one at a time. A failed or unparsable reply stays `unavailable`. There is no other route. `POST` to any other path is HTTP 404 `{"reason": "not found"}`. `GET` is not implemented and returns HTTP 501. There is no health URL. A wrong or missing token is the check that the process is up: it returns HTTP 401 `{"reason": "unauthorized"}` without loading the passage into the model.
+One passage returns one JSON object. A list returns a JSON array of those objects, in the same order. The extension sends a page as one list. A page longer than 24 passages or about 12,000 characters is split into a few of those requests. If the array is missing, those passages are scored one at a time. A failed or unparsable reply stays `unavailable`.
+
+`GET /health` is the check that the process is up. It returns HTTP 200 `{"status": "ok"}`. It does not read a passage, run the model, or require the bearer token. A query string on that URL is ignored. The bearer token is accepted only as the `Authorization` header of `POST /score`.
+
+```bash
+curl -sS http://127.0.0.1:8787/health
+```
+
+`GET /score` and `GET` to any other path return HTTP 404 `{"reason": "not found"}`. `POST` to any path other than `/score` is the same 404. `PUT`, `DELETE`, and `PATCH` return that 404 as well. A wrong or missing token on `POST /score` returns HTTP 401 `{"reason": "unauthorized"}` without loading the passage into the model.
 
 | Status | When |
 | --- | --- |
-| 200 | A score, a list of scores, or `{"reason": "not enough to score"}` with no `ai` |
+| 200 | A score, a list of scores, `{"reason": "not enough to score"}` with no `ai`, or `GET /health` `{"status": "ok"}` |
 | 400 | Empty body, a body that is not the expected JSON, or a single passage longer than the loaded context (`{"reason": "passage exceeds context"}`) |
-| 401 | Missing token, wrong token, or `SCORER_TOKEN` unset |
+| 401 | Missing token, wrong token, or `SCORER_TOKEN` unset on `POST /score` |
+| 404 | `GET` other than `/health`, `POST` other than `/score`, or `PUT`, `DELETE`, or `PATCH` (`{"reason": "not found"}`) |
 | 413 | `Content-Length` over 1 MiB (`{"reason": "body too large"}`) |
 | 429 | A ninth request is already waiting on the one request in flight (`{"reason": "busy"}`) |
 | 500 | The forward pass raised (`{"reason": "error"}`). The exception text is not returned |
@@ -256,7 +265,7 @@ If the GPU has less than 18 GiB free, the model stays on the CPU. `SMAUG_DEVICE`
 
 | Variable | Default | Applies |
 | --- | --- | --- |
-| `SCORER_TOKEN` | empty, and then every request is 401 | All backends |
+| `SCORER_TOKEN` | empty, and then every `POST /score` is 401. `GET /health` still returns 200 | All backends |
 | `SCORER_HOST` | `127.0.0.1` | All backends. `0.0.0.0` listens on every interface |
 | `SCORER_PORT` | `8787` | All backends. A whole number from 1 through 65535 |
 | `SCORER_REVISION` | unset | Smaug snapshot pin passed to the loader |
@@ -315,6 +324,11 @@ server {
         proxy_send_timeout 180s;
         client_max_body_size 1m;
     }
+
+    location /health {
+        proxy_pass http://127.0.0.1:8787;
+        proxy_http_version 1.1;
+    }
 }
 ```
 
@@ -372,4 +386,4 @@ A GGUF load and a Smaug or Mesmer load both happen before the socket accepts con
 python -m unittest discover -s scorer/tests
 ```
 
-The suite stubs the forward pass. It checks the 60 token floor, the curvature cut at `ai` 0.5, HTTP 401, the 1 MiB cap, and the ninth waiter. It does not time a real GGUF. After the process is up, curl a short line and a passage of a few hundred tokens. The short line returns the reason and no `ai`. The longer one returns `ai` and `raw`. Repeat with the wrong token and expect HTTP 401.
+The suite stubs the forward pass. It checks the 60 token floor, the curvature cut at `ai` 0.5, HTTP 401, the 1 MiB cap, the ninth waiter, and `GET /health`. It does not time a real GGUF. After the process is up, curl `GET /health` with no token and expect HTTP 200 `{"status": "ok"}`. Then curl a short line and a passage of a few hundred tokens on `POST /score`. The short line returns the reason and no `ai`. The longer one returns `ai` and `raw`. Repeat with the wrong token and expect HTTP 401.
