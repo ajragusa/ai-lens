@@ -153,14 +153,38 @@
     const groups = typeof lens.scoreGroups === "function"
       ? lens.scoreGroups(passages)
       : passages.map((passage) => [passage]);
-    const texts = groups.map((group) => group.map((passage) => passage.text).join("\n\n"));
-    const shipped = [closeSpan(groupSpan, { passage_count: passages.length, group_count: texts.length })];
+    const texts = passages.map((passage) => passage.text);
+    const shipped = [closeSpan(groupSpan, { passage_count: passages.length, group_count: groups.length })];
     const scoreSpan = beginSpan("score", traceParentOf(pageSpan), { passage_count: texts.length });
-    return askScores(texts, traceParentOf(scoreSpan)).then((results) => {
-      shipped.push(closeSpan(scoreSpan, { result: resultKind(results), passage_count: texts.length }));
-      shipSpans(shipped);
-      if (typeof lens.expandScores === "function") return lens.expandScores(groups, results);
-      return Array.isArray(results) ? results : unavailable(passages);
+    return askScores(texts, traceParentOf(scoreSpan)).then((pieceResults) => {
+      if (!Array.isArray(pieceResults)) {
+        shipped.push(closeSpan(scoreSpan, { result: "unavailable", passage_count: texts.length }));
+        shipSpans(shipped);
+        return unavailable(passages);
+      }
+      const needed = typeof lens.groupsForBlockScore === "function"
+        ? lens.groupsForBlockScore(groups, pieceResults)
+        : [];
+      if (needed.length === 0) {
+        shipped.push(closeSpan(scoreSpan, { result: resultKind(pieceResults), passage_count: texts.length }));
+        shipSpans(shipped);
+        if (typeof lens.mergeGroupScores === "function") {
+          return lens.mergeGroupScores(groups, pieceResults, [], []);
+        }
+        return pieceResults;
+      }
+      const blockTexts = needed.map((item) => item.text);
+      return askScores(blockTexts, traceParentOf(scoreSpan)).then((blockResults) => {
+        const merged = typeof lens.mergeGroupScores === "function"
+          ? lens.mergeGroupScores(groups, pieceResults, needed, blockResults)
+          : pieceResults;
+        shipped.push(closeSpan(scoreSpan, {
+          result: resultKind(merged),
+          passage_count: texts.length + blockTexts.length,
+        }));
+        shipSpans(shipped);
+        return merged;
+      });
     });
   }
 

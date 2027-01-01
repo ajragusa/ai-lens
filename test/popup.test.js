@@ -610,6 +610,8 @@ test("a short page keeps the corner badge", async () => {
       pageShare: marks.pageShare,
       scoreGroups: marks.scoreGroups,
       expandScores: marks.expandScores,
+      groupsForBlockScore: marks.groupsForBlockScore,
+      mergeGroupScores: marks.mergeGroupScores,
       freshPassages: marks.freshPassages,
       pruneMarks: marks.pruneMarks,
     },
@@ -626,6 +628,89 @@ test("a short page keeps the corner badge", async () => {
   assert.equal(published.percent, null);
   assert.equal(published.reason, "not enough to score");
   assert.equal(listeners.length, 1);
+});
+
+function groupedScan(score) {
+  const listeners = [];
+  const messages = [];
+  const painted = [];
+  const marks = require("../src/marks.js");
+  const code = fs.readFileSync(path.join(__dirname, "..", "src", "content.js"), "utf8");
+  const texts = [];
+  for (let i = 0; i < 8; i++) texts.push(("word" + i + " ").repeat(50).trim());
+  const nodes = texts.map(() => ({ isConnected: true }));
+  const context = {
+    chrome: {
+      runtime: {
+        onMessage: { addListener(fn) { listeners.push(fn); } },
+        sendMessage(message) {
+          messages.push(message);
+          if (message.type === "score-passages") return score(message);
+          return Promise.resolve();
+        },
+      },
+    },
+    document: {},
+    AILens: {
+      collect() {
+        return nodes.map((node, index) => ({ id: "block-" + index, text: texts[index], node: node }));
+      },
+      paintLikely(_document, passages, results) { painted.push({ passages, results }); },
+      pageShare: marks.pageShare,
+      scoreGroups: marks.scoreGroups,
+      expandScores: marks.expandScores,
+      groupsForBlockScore: marks.groupsForBlockScore,
+      mergeGroupScores: marks.mergeGroupScores,
+    },
+  };
+  vm.createContext(context);
+  vm.runInContext(code, context);
+  return { listeners, messages, painted, texts, marks };
+}
+
+test("a mixed group paints each passage with its own score", async () => {
+  const scan = groupedScan((message) => {
+    return Promise.resolve(message.texts.map((text) => ({
+      kind: "score",
+      ai: text.startsWith("word0") || text.startsWith("word1") || text.startsWith("word2") || text.startsWith("word3") ? 0.2 : 0.8,
+    })));
+  });
+  let replied = null;
+  scan.listeners[0]({ type: "scan" }, {}, (response) => { replied = response; });
+  for (let i = 0; i < 8 && scan.painted.length === 0; i++) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  const sent = scan.messages.filter((message) => message.type === "score-passages");
+  assert.equal(sent.length, 1);
+  assert.deepEqual(sent[0].texts, scan.texts);
+  const groups = scan.marks.scoreGroups(scan.texts.map((text) => ({ text })));
+  const mixed = groups.find((group) => group.length > 1);
+  const start = groups.slice(0, groups.indexOf(mixed)).reduce((sum, group) => sum + group.length, 0);
+  assert.equal(scan.painted[0].results[start].ai, 0.2);
+  assert.equal(scan.painted[0].results[start + mixed.length - 1].ai, 0.8);
+  assert.equal(replied.passages, 8);
+});
+
+test("short passages that cannot be scored alone share the block score", async () => {
+  const scan = groupedScan((message) => {
+    if (message.texts.length === 8) {
+      return Promise.resolve(message.texts.map(() => ({ kind: "reason", reason: "not enough to score" })));
+    }
+    return Promise.resolve(message.texts.map((_text, index) => ({ kind: "score", ai: index === 0 ? 0.2 : 0.8 })));
+  });
+  scan.listeners[0]({ type: "scan" }, {}, () => {});
+  for (let i = 0; i < 8 && scan.painted.length === 0; i++) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  const sent = scan.messages.filter((message) => message.type === "score-passages");
+  assert.equal(sent.length, 2);
+  assert.deepEqual(sent[0].texts, scan.texts);
+  const groups = scan.marks.scoreGroups(scan.texts.map((text) => ({ text })));
+  assert.equal(sent[1].texts.length, groups.length);
+  assert.equal(sent[1].texts[0], groups[0].map((passage) => passage.text).join("\n\n"));
+  assert.equal(scan.painted[0].results[0].ai, 0.2);
+  assert.equal(scan.painted[0].results[groups[0].length - 1].ai, 0.2);
+  assert.equal(scan.painted[0].results[scan.painted[0].results.length - 1].ai, 0.8);
 });
 
 test("content script registers one scan listener", async () => {
