@@ -69,6 +69,7 @@
     }
     .text-btn:hover { color: #0a5555; }
     main, #about { padding: 2px 14px 16px; }
+    main { padding-bottom: 8px; }
     fieldset { border: 0; margin: 0; padding: 0; }
     legend {
       position: absolute;
@@ -202,6 +203,7 @@
       font-weight: 700;
     }
     #result:empty { display: none; }
+    #disclaimer { margin: 6px 2px 0; color: var(--muted); font-size: 11.5px; line-height: 1.4; }
     #result.waiting::before {
       content: "";
       display: inline-block;
@@ -322,6 +324,7 @@
     <p id="off-note" hidden>AI Lens is off. Pages stay unmarked until you choose Manual or Automatic.</p>
     <button id="score-page" class="primary" type="button">Score this page</button>
     <p id="result"></p>
+    <p id="disclaimer">Scores are estimates, not proof, and can be wrong. Do not use them as the sole basis for academic, employment, disciplinary, or content-moderation decisions.</p>
   </main>
   <section id="about" hidden>
     <div class="about-bar">

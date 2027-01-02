@@ -19,7 +19,7 @@ The extension is loaded unpacked. It needs Chrome 103 or later. Listing copy and
 5. Leave **ProseGuard (local)**, which is the default, or choose **Your LLM** or **Custom Scorer**.
 6. Leave **When to score** on **Manual**, which is the default, and press **Score this page** on an http or https tab. Choose **Automatic** only when a visible page should be scored on its own. **Off** sends nothing.
 
-Permissions in `manifest.json` are `storage`, `activeTab`, and `scripting`. **Manual** uses `activeTab` and `scripting` to read the open tab after you press **Score this page**. **Automatic** asks for optional host access to `http://*/*` and `https://*/*`, then registers the content script for those pages. A fresh install scores with ProseGuard (local) and no saved URL. Your LLM and Custom Scorer send passage text once a URL is saved. A remote score URL or collector URL must be `https://`. `http://` is allowed only for `localhost` or `127.0.0.1`. **Off** clears the marks and sends nothing. The saved URL and token stay. A tab sends at most 48 passages a minute, and the extension sends at most 120 a minute across every tab. Past that, those passages stay unmarked and the popup reads rate limit.
+Permissions in `manifest.json` are `storage`, `activeTab`, and `scripting`. **Manual** uses `activeTab` and `scripting` to read the open tab after you press **Score this page**. **Automatic** asks for optional host access to `http://*/*` and `https://*/*`, then registers the content script for those pages. A fresh install scores with ProseGuard (local) and no saved URL. Your LLM and Custom Scorer send passage text once a URL is saved. A remote score URL or collector URL must be `https://`. `http://` is allowed only for `localhost` or `127.0.0.1`. Score and collector requests do not follow redirects, so save the final URL. **Off** clears the marks and sends nothing. The saved URL and token stay. A tab sends at most 48 passages a minute, and the extension sends at most 120 a minute across every tab. Past that, those passages stay unmarked and the popup reads rate limit.
 
 ## Privacy
 
@@ -98,6 +98,8 @@ marketing/SEO/social) and sensitivity trades false alarms against recall
 (Conservative / Balanced / Strict audit). Very short passages (under 30 words)
 stay unmarked rather than guessed, and a failed engine reads `unavailable`,
 never a human score of 0.
+
+**Scores in every mode are estimates, not proof, and can be wrong.** Do not use them as the sole basis for academic, employment, disciplinary, or content-moderation decisions.
 
 Limits, honestly: ProseGuard-ML is a sub-megabyte statistical engine. It is
 not reliable at sparing every human passage. Short human passages (about 50–70

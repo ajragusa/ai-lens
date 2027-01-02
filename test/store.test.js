@@ -276,12 +276,12 @@ test("a refused collector URL is not exported", async () => {
     otelEndpoint: "http://collector.example:4318",
   });
   let listener;
-  chromeApi.runtime = { onMessage: { addListener(fn) { listener = fn; } } };
+  chromeApi.runtime = { id: "test-extension", onMessage: { addListener(fn) { listener = fn; } } };
   listen(chromeApi, async (url) => {
     posts.push(url);
     return { status: 200, text: async () => "{}" };
   });
-  listener({ type: "trace-export", spans: [{ traceId: "a".repeat(32), spanId: "b".repeat(16), name: "page.score" }] }, {}, () => {});
+  listener({ type: "trace-export", spans: [{ traceId: "a".repeat(32), spanId: "b".repeat(16), name: "page.score" }] }, { id: "test-extension" }, () => {});
   await flushTraces();
   assert.equal(posts.length, 0);
 });

@@ -11,10 +11,10 @@ Open a private report with the maintainer rather than a public issue when the re
 ## What stays on your machine
 
 - **ProseGuard (local)** scores in the extension service worker with the bundled ProseGuard-ML engine. Passage text stays in the browser. That mode needs no score URL and no bearer token. The optional trace collector, when you set one, still receives timing spans. In this mode those spans include no score host or path. They do not include the passage.
-- **Your LLM** and **Custom Scorer** send passage text to the saved URL. A remote score URL or collector URL must use `https://`. `http://` is refused unless the host is `localhost` or `127.0.0.1`. The optional trace collector, when set, receives the score host and path in these modes.
+- **Your LLM** and **Custom Scorer** send passage text to the saved URL. A remote score URL or collector URL must use `https://`. `http://` is refused unless the host is `localhost` or `127.0.0.1`. Score and collector requests do not follow redirects, so save the final URL. The optional trace collector, when set, receives the score host and path in these modes.
 - The bearer token and the collector headers are stored in `chrome.storage.local`. The page does not receive them. They leave the browser only as an `Authorization` header, or as the collector headers you typed, and only to the URL saved for that purpose.
 - The scorer does not write the passage or the bearer token to its log, its spans, or its metrics. The HTTP access log is disabled. A forward failure is logged as `forward failed` with no exception text.
-- Span attributes drop passage text, prompts, and anything that contains `Bearer `.
+- Span attributes drop passage text, prompts, and anything that contains `Bearer `. The service worker exports spans from a page only when the message comes from this extension, and it applies the same filter again before sending them.
 - Hidden text is not scored. A `display: none` block, a `hidden` element, and a password field stay on the page.
 
 ## What you must configure

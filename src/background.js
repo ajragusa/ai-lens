@@ -96,6 +96,7 @@ if (typeof importScripts === "function") {
     const used = fetchImpl || fetch;
     await used(url, {
       method: "POST",
+      redirect: "error",
       headers: headers,
       body: JSON.stringify(api.otlpPayload(records, "ai-lens")),
     });
@@ -379,7 +380,13 @@ if (typeof importScripts === "function") {
         return true;
       }
       if (message.type === "trace-export") {
-        const spans = Array.isArray(message.spans) ? message.spans : [];
+        const ownId = chromeApi.runtime.id;
+        if (!ownId || !_sender || _sender.id !== ownId) return;
+        const api = traceApi();
+        if (!api || typeof api.sanitizeAttributes !== "function") return;
+        const spans = (Array.isArray(message.spans) ? message.spans : [])
+          .filter((span) => span && typeof span === "object")
+          .map((span) => Object.assign({}, span, { attributes: api.sanitizeAttributes(span.attributes) }));
         scheduleExport(chromeApi, fetchImpl, spans);
         return;
       }

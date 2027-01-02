@@ -41,7 +41,7 @@ A failed score stays unmarked. It is not shown as a human score of 0. Passages u
 
 **Accuracy**
 
-These scores are detector output, not proof that a passage was written by a person or by a model. A vendor ROC-AUC is not a measurement of this extension.
+Scores are estimates, not proof, and can be wrong. Do not use them as the sole basis for academic, employment, disciplinary, or content-moderation decisions. A vendor ROC-AUC is not a measurement of this extension.
 
 ProseGuard-ML is a small local engine. On the labeled human fixture set in this repository, scored with genre General and sensitivity Balanced, 11 of 25 scored human passages had `ai` above 0.50, and 4 of 25 had `ai` at or above 0.70. Short human passages, including ones of about 50 to 70 words, can be marked as AI. Longer passages did better on that set. Treat ProseGuard as a fast private first pass.
 
