@@ -66,6 +66,7 @@
     return reason ? { kind: "unavailable", reason: reason } : { kind: "unavailable" };
   }
 
+  // A followed redirect could carry passage text to plain http.
   async function postScore(usedFetch, url, init, timeoutMs) {
     const controller = new AbortController();
     const ms = timeoutFor(timeoutMs);
@@ -81,7 +82,7 @@
       }, ms);
     });
     const run = Promise.resolve()
-      .then(() => usedFetch(url, Object.assign({}, init, { signal: controller.signal })))
+      .then(() => usedFetch(url, Object.assign({}, init, { redirect: "error", signal: controller.signal })))
       .then((response) => response.text().then((body) => ({ response: response, body: body })));
     run.catch(() => {});
     try {

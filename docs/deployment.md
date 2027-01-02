@@ -38,7 +38,7 @@ Load the unpacked directory as the [README](../README.md) describes. **ProseGuar
 https://scorer.example/score
 ```
 
-Use `http://127.0.0.1:8787/score` only when the browser and the process are on the same machine. The extension refuses a remote `http://` score URL or collector URL. A remote URL must be `https://`. `http://` is allowed only for `localhost` or `127.0.0.1`. The bearer token in the popup is the same value as `SCORER_TOKEN`. Each mode keeps its own URL and token.
+Use `http://127.0.0.1:8787/score` only when the browser and the process are on the same machine. The extension refuses a remote `http://` score URL or collector URL. A remote URL must be `https://`. `http://` is allowed only for `localhost` or `127.0.0.1`. Score and collector requests do not follow redirects, so save the final URL. The bearer token in the popup is the same value as `SCORER_TOKEN`. Each mode keeps its own URL and token.
 
 **Trace collector** is under **Advanced** in the popup. Set the collector base URL, such as `http://127.0.0.1:4318`. The extension posts to `<base>/v1/traces` unless the saved URL already ends in `/v1/traces`. **Collector headers** use `key=value` pairs separated by commas, for example `Authorization=Bearer%20<token>`. Those headers go only to the collector. Leave the field empty and the extension exports nothing.
 
